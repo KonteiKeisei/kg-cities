@@ -1,5 +1,12 @@
 # KG Cities changelog
 
+## 0.17.12
+
+- Boston: twelve landmarks are drawn in their real shape, from the City of Boston's own 3D models: the State House, Custom House Tower, Trinity Church, City Hall, Faneuil Hall, Quincy Market, the Old State House, the Hatch Shell, the Christian Science Center, Park Street Church, King's Chapel and the Public Library.
+- Boston Garden, the Citgo sign and the Bunker Hill Monument are built by hand. The Garden stands on its own site on Causeway Street and the Citgo sign on 660 Beacon Street; both were pins a little off.
+- TD Garden (1995) and The Hub on Causeway (2018) are gone from 1980s Boston.
+- Scenes already made show all this after the update, except landmarks you moved or reshaped yourself.
+
 ## 0.17.11
 
 - Boston: Fenway Park is drawn as the ballpark instead of a solid block: the open field with its infield, the stands and their roofs, the bleachers, the Green Monster with its scoreboard, both foul poles and the seven light towers, as in the 1980s. Scenes already made show it after the update, unless you moved or reshaped Fenway yourself. Adapted from a model by ZEKEROBERTSON (see CREDITS.md).

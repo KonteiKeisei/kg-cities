@@ -1,0 +1,17 @@
+[
+  {"name":"Massachusetts State House","model":"state-house","parts":["BOS-1WKHX"],"ground":70,"gilt":[[15.55,-48.4,8.5,41]]},
+  {"name":"Custom House Tower","model":"custom-house","parts":["BOS-MFQR8"],"ground":10},
+  {"name":"Trinity Church","model":"trinity-church","parts":["BOS-SVW9N"],"ground":5},
+  {"name":"Boston City Hall","model":"city-hall","parts":["BOS-6JW0O"],"ground":25},
+  {"name":"Faneuil Hall","model":"faneuil-hall","parts":["BOS-86B4E"],"ground":9},
+  {"name":"Quincy Market","model":"quincy-market","parts":["BOS-7NJX5"],"ground":7},
+  {"name":"Old State House","model":"old-state-house","parts":["BOS-VOQKB"],"ground":23},
+  {"name":"Hatch Shell","model":"hatch-shell","parts":["BOS-E8BPX"],"ground":6},
+  {"name":"Christian Science Center","model":"christian-science","parts":["BOS-1O3AX"],"ground":10},
+  {"name":"Park Street Church","model":"park-street-church","parts":["BOS-09YGL"],"ground":49,"cut":[-0.61,0.79,13.8],"gilt":[[8.7,-11.5,12,27]]},
+  {"name":"King's Chapel","model":"kings-chapel","parts":["BOS-JBDU8"],"ground":43},
+  {"name":"Boston Public Library","model":"public-library","parts":["BOS-UKVLD"],"ground":10},
+  {"name":"Bunker Hill Monument","model":"bunker-hill","buildings":[{"h":67,"ring":[[-5.76,-3.02],[3.02,-5.76],[5.76,3.02],[-3.02,5.76]]}]},
+  {"name":"Boston Garden","model":"boston-garden","at":[42.365805,-71.061564],"buildings":[{"h":28,"ring":[[-28.96,-56.54],[63.12,7.22],[28.96,56.54],[-63.12,-7.22]]}]},
+  {"name":"Citgo Sign","model":"citgo-sign","at":[42.349157,-71.096164],"buildings":[{"h":22,"ring":[[-12.5,-2.9],[-23.5,26.9],[2.6,35.8],[13.3,5.6],[1.4,1.4]]}]}
+]

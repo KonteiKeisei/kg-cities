@@ -23,5 +23,9 @@ Fenway Park's shape (`scripts/models/fenway-park.mjs`) is adapted from "Fenway P
 https://www.thingiverse.com/thing:2498812, licensed under Creative Commons - Attribution: rebuilt as a
 few hundred flat faces, fitted to OpenStreetMap positions and set back to the 1980s.
 
+Twelve Boston landmarks (`scripts/models/boston.mjs`) are made from the City of Boston's 3D building
+models, which are in the public domain (PDDL):
+https://www.bostonplans.org/3d-data-maps/3d-smart-model/3d-data-download
+
 The Empire State Building's tiers (`scripts/models/empire-state.mjs`) are heights and setback
 outlines measured from a 3D model of the building; the landmark texts were written for this module.

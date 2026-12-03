@@ -11,7 +11,10 @@
 // and faces are drawn far to near.
 
 import { EMPIRE_STATE_TIERS } from "./models/empire-state.mjs";
+import { BOSTON } from "./models/boston.mjs";
 import { fenwayFaces } from "./models/fenway-park.mjs";
+import { meshFaces } from "./models/mesh.mjs";
+import { bostonGardenFaces, bunkerHillFaces, citgoSignFaces } from "./models/boston-hand.mjs";
 import { depthOf } from "./lean.mjs";
 import { DEFAULT_LEAN } from "./style.mjs";
 
@@ -136,6 +139,12 @@ export const MODELS = {
   // Fenway Park (1912): the open bowl round its field (scripts/models/fenway-park.mjs), north up.
   "fenway-park": { orient: "fixed", angle: 0, build: () => fenwayFaces(prism) },
 
+  // Built by hand (scripts/models/boston-hand.mjs): the obelisk, the old arena on Causeway Street, and
+  // the sign over Kenmore Square, along its building's south side.
+  "bunker-hill": { orient: "fixed", angle: -17.3, build: bunkerHillFaces },
+  "boston-garden": { orient: "fixed", angle: 34.7, build: bostonGardenFaces },
+  "citgo-sign": { orient: "fixed", angle: 18.2, build: citgoSignFaces },
+
   // USS Constitution (1797) at Pier 1, Charlestown Navy Yard: her hull on the outline the map
   // data gives, three masts (main to 62 m above the water), three yards on each with the sails
   // furled along them as she usually sat at the pier, and the bowsprit and jib boom.
@@ -162,6 +171,9 @@ export const MODELS = {
   } }
 };
 
+// Shapes from the City of Boston's 3D models, in metres around the landmark's own point, north up.
+for (const [id, mesh] of Object.entries(BOSTON)) MODELS[id] = { orient: "fixed", angle: 0, build: ({ lean }) => meshFaces(mesh, lean) };
+
 /** Principal axis of a set of [x, y] points: centre and angle (degrees from east). */
 function principalAxis(pts) {
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
@@ -187,8 +199,8 @@ function normal(pts) {
   return [nx / l, ny / l, nz / l];
 }
 
-/** Faces of one landmark in local metres (x east, y north), or null for a pin. */
-export function landmarkFaces(lm) {
+/** Faces of one landmark in local metres (x east, y north), or null for a pin. lean: for models that order their own faces. */
+export function landmarkFaces(lm, lean = DEFAULT_LEAN) {
   if (!lm.buildings?.length) return null;
   const f = frameAt(lm.lat, lm.lon);
   const rings = lm.buildings.map((b) => b.rings[0].map(f.toXY));
@@ -232,7 +244,7 @@ export function landmarkFaces(lm) {
     const ux = Math.cos((front * Math.PI) / 180), uy = Math.sin((front * Math.PI) / 180);
     const ring = ccw(rings[0]).map(([x, y]) => [(x - cx) * ux + (y - cy) * uy, -(x - cx) * uy + (y - cy) * ux]);
     const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1]);
-    const ctx = { ring, length: Math.max(...us) - Math.min(...us), beam: Math.max(...vs) - Math.min(...vs) };
+    const ctx = { lean, ring, length: Math.max(...us) - Math.min(...us), beam: Math.max(...vs) - Math.min(...vs) };
     return placeModel(model.build(ctx), front).map((face) => ({ ...face, pts: face.pts.map(([x, y, z]) => [x + cx, y + cy, z]) }));
   }
   return lm.buildings.flatMap((b, i) => prism(rings[i], b.base ?? 0, b.h ?? DEFAULT_HEIGHT));
@@ -256,7 +268,7 @@ export function landmarkFeatures(landmarks, { lean = DEFAULT_LEAN } = {}) {
     if (lm.icon) props.icon = lm.icon;
     // An airport's airfield, under everything else of it (hovering anywhere on it shows its card).
     if (lm.grounds) features.push({ type: "Feature", properties: { ...props, part: "grounds" }, geometry: { type: "Polygon", coordinates: [lm.grounds] } });
-    const faces = landmarkFaces(lm);
+    const faces = landmarkFaces(lm, lean);
     // The name, in the landmark's colour: below a pin, on a building.
     features.push({ type: "Feature", properties: { ...props, part: "label", pin: !faces }, geometry: { type: "Point", coordinates: [lm.lon, lm.lat] } });
     if (!faces) {
