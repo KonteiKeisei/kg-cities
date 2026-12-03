@@ -170,7 +170,8 @@ const places = new PlaceStore({
   getEdits: () => ofCity("placeEdits") ?? { edits: {}, added: {} },
   setEdits: (v) => setOfCity("placeEdits", v),
   getBusinessMode: () => current?.city.era === "future" ? "all" : setting(SETTINGS.businesses),
-  getLandmarks: () => current?.city.era === "future" ? drawnLandmarks() : landmarks.list
+  getLandmarks: () => current?.city.era === "future" ? drawnLandmarks() : landmarks.list,
+  getCleared: () => (current?.era.map?.hiddenAreas ?? []).filter(inSceneYear).map((x) => x.ring)
 });
 const projection = {
   sceneToLatLon: (x, y) => (layer.frame ? sceneToLatLon(layer.frame, { x, y }) : null),

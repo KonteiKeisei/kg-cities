@@ -1,5 +1,10 @@
 # KG Cities changelog
 
+## 0.17.13
+
+- A landmark's name shows once. The map's own label for the same place is left out when its name is nearly the landmark's ("Boston Citgo sign" at the Citgo Sign), in every city. Before, the two names had to match exactly.
+- Today's shops and restaurants on a site cleared for the 1980s (TD Garden, the World Trade Center) are no longer labelled.
+
 ## 0.17.12
 
 - Boston: twelve landmarks are drawn in their real shape, from the City of Boston's own 3D models: the State House, Custom House Tower, Trinity Church, City Hall, Faneuil Hall, Quincy Market, the Old State House, the Hatch Shell, the Christian Science Center, Park Street Church, King's Chapel and the Public Library.

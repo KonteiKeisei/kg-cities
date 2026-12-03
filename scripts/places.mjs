@@ -76,24 +76,66 @@ const toRegExp = (pattern) => new RegExp(pattern, "i");
 /** The map zoom a place's label appears from, by its importance in the map data (rank 1 = most). */
 export const minZoomForRank = (rank) => (rank <= 5 ? 14 : rank <= 15 ? 15 : rank <= 25 ? 16 : 17);
 
+/** Kinds beside a landmark that carry its name but are places of their own (King's Chapel Burying Ground). */
+const OWN = new Set(["grave_yard", "cemetery", "park", "garden", "playground", "station", "ferry_terminal", "neighbourhood", "macrohood"]);
+/** The words of a name that tell it from others: "The Museum of Fine Arts" -> museum, fine, art. */
+const wordsOf = (name) => new Set(String(name).toLowerCase().normalize("NFKD").replace(/['’\u0300-\u036f]/g, "").split(/[^a-z0-9]+/)
+  .filter((w) => w && !["the", "of", "and", "at", "for", "in", "co", "company", "inc"].includes(w)).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)));
+/** The same name but for "the", an apostrophe, a plural or "Co.". */
+const sameWords = (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size === y.size && within(x, y); };
+const within = (a, b) => a.size > 0 && [...a].every((w) => b.has(w));
+
 /**
  * Marks the places a landmark already names (covered: true), so the map shows one name, the
- * landmark's: a place the landmark was made from (placeId), or one with the same name within
- * 120 m of it. Returns the place id each landmark covers, to keep the link.
+ * landmark's: a place the landmark was made from (placeId), every one with the same name within
+ * 120 m of it, and those on the same spot (30 m) whose name is the landmark's with words more or
+ * fewer ("Boston Citgo sign" at the Citgo Sign). A label the GM wrote is only covered by the same
+ * name. Returns the place id each landmark covers, to keep the link.
  */
 export function coverPlaces(places, landmarks, normalize = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()) {
   const byId = new Map(places.map((p) => [p.id, p]));
   const links = new Map();
   for (const p of places) p.covered = false;
   for (const lm of landmarks) {
-    let p = lm.placeId ? byId.get(lm.placeId) : null;
-    if (!p) {
-      const name = normalize(lm.name);
-      p = places.find((q) => normalize(q.name) === name && metres(q, lm) <= 120) ?? null;
+    const name = normalize(lm.name), words = wordsOf(lm.name);
+    const own = lm.placeId ? byId.get(lm.placeId) : null;
+    const same = [], alike = [];
+    for (const q of places) {
+      // Cheaply first: far more places than any landmark has near it.
+      if (Math.abs(q.lat - lm.lat) > 0.002 || Math.abs(q.lon - lm.lon) > 0.004) continue;
+      const d = metres(q, lm);
+      if (d > 120) continue;
+      if (normalize(q.name) === name || sameWords(q.name, lm.name)) same.push(q);
+      else if (d <= 30 && !q.edited && !q.gmAdded && !OWN.has(q.kind)) {
+        const w = wordsOf(q.name);
+        if (within(words, w) || (w.size > 1 && within(w, words))) alike.push(q);
+      }
     }
-    if (p) { p.covered = true; links.set(lm.id, p.id); }
+    for (const q of [...same, ...alike]) q.covered = true;
+    if (own) own.covered = true;
+    const p = own ?? same[0] ?? alike[0];
+    if (p) links.set(lm.id, p.id);
   }
   return links;
+}
+
+const inRing = ({ lon, lat }, ring) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+};
+/**
+ * Leaves out (covered: true) today's places on a site the era clears (rings of [lon, lat]): the food
+ * court of a building not yet there. Stations, the era's own places and the GM's stay.
+ */
+export function coverCleared(places, rings = []) {
+  for (const p of places) {
+    if (p.covered || p.edited || p.gmAdded || p.custom || p.why === "1986 list" || p.kind === "station") continue;
+    if (rings.some((r) => inRing(p, r))) p.covered = true;
+  }
 }
 
 const inBox = (p, box) => p.lat <= box.north && p.lat >= box.south && p.lon >= box.west && p.lon <= box.east;

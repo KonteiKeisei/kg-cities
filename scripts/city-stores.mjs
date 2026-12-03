@@ -2,7 +2,7 @@
 // city pack, edited by the GM), and its search data. Edits are world settings keyed by city, so
 // every scene of a city shares them.
 
-import { buildPlaces, compileCorrections, coverPlaces, minZoomForRank, toGeoJSON } from "./places.mjs";
+import { buildPlaces, compileCorrections, coverCleared, coverPlaces, minZoomForRank, toGeoJSON } from "./places.mjs";
 import { mergeLandmarks } from "./landmarks.mjs";
 import { addressFinder, buildIndex, decodeAddresses, decodeStreet, normalize } from "./search.mjs";
 import { metres } from "./geo.mjs";
@@ -22,9 +22,10 @@ export class PlaceStore {
   /**
    * getEdits(): { edits, added } for this city; setEdits(value); getBusinessMode(): the setting;
    * getLandmarks(): this city's landmarks (a place a landmark names is drawn once, as the landmark).
+   * getCleared(): the sites the era clears of today's buildings, as rings.
    */
-  constructor({ getEdits, setEdits, getBusinessMode, getLandmarks }) {
-    Object.assign(this, { getEdits, setEdits, getBusinessMode, getLandmarks });
+  constructor({ getEdits, setEdits, getBusinessMode, getLandmarks, getCleared = () => [] }) {
+    Object.assign(this, { getEdits, setEdits, getBusinessMode, getLandmarks, getCleared });
     this.raw = [];
     this.corrections = compileCorrections({});
     this.places = [];
@@ -42,6 +43,7 @@ export class PlaceStore {
   rebuild() {
     this.places = buildPlaces(this.raw, this.corrections, this.getEdits(), { businesses: this.getBusinessMode() });
     this.covers = coverPlaces(this.places, this.getLandmarks(), normalize);
+    if (this.getBusinessMode() !== "all") coverCleared(this.places, this.getCleared());
     this.byId = new Map(this.places.map((p) => [p.id, p]));
     this.layer?.setPlaces(toGeoJSON(this.places));
   }
