@@ -19,5 +19,9 @@ The build tools (`tools/`, not shipped) also used, to make the data:
 - **Overpass API** public servers (overpass-api.de, overpass.private.coffee, maps.mail.ru): OpenStreetMap queries for towers built since 1986, cleared sites and transit lines.
 - **Nominatim** (nominatim.openstreetmap.org): finding the landmarks, at one request a second as its usage policy asks.
 
+Fenway Park's shape (`scripts/models/fenway-park.mjs`) is adapted from "Fenway Park" by ZEKEROBERTSON,
+https://www.thingiverse.com/thing:2498812, licensed under Creative Commons - Attribution: rebuilt as a
+few hundred flat faces, fitted to OpenStreetMap positions and set back to the 1980s.
+
 The Empire State Building's tiers (`scripts/models/empire-state.mjs`) are heights and setback
 outlines measured from a 3D model of the building; the landmark texts were written for this module.

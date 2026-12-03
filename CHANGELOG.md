@@ -1,5 +1,9 @@
 # KG Cities changelog
 
+## 0.17.11
+
+- Boston: Fenway Park is drawn as the ballpark instead of a solid block: the open field with its infield, the stands and their roofs, the bleachers, the Green Monster with its scoreboard, both foul poles and the seven light towers, as in the 1980s. Scenes already made show it after the update, unless you moved or reshaped Fenway yourself. Adapted from a model by ZEKEROBERTSON (see CREDITS.md).
+
 ## 0.17.10
 
 - City maps are kept on each player's computer (up to 400 MB, the parts used longest ago go first), so opening a city again after a reload reads the map from there instead of downloading it. Cities already generated work as they are.

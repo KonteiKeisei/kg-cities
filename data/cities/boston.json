@@ -1440,6 +1440,7 @@
    "glow": true,
    "summary": "The Red Sox's 1912 ballpark, squeezed into its block with the Green Monster in left field. This October the Sox are a strike away from the World Series.",
    "from": 1912,
+   "model": "fenway-park",
    "buildings": [
     {
      "id": "fenway-park-outline",

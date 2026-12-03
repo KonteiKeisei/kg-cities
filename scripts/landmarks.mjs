@@ -11,6 +11,7 @@
 // and faces are drawn far to near.
 
 import { EMPIRE_STATE_TIERS } from "./models/empire-state.mjs";
+import { fenwayFaces } from "./models/fenway-park.mjs";
 import { depthOf } from "./lean.mjs";
 import { DEFAULT_LEAN } from "./style.mjs";
 
@@ -41,7 +42,8 @@ const ccw = (ring) => {
   return area2(open) < 0 ? open.reverse() : open;
 };
 
-// Solids as faces: { pts: [[x, y, z], ...] wound counter-clockwise seen from outside, role }.
+// Solids as faces: { pts: [[x, y, z], ...] wound counter-clockwise seen from outside, role, and
+// optionally shade (0..1 instead of by the light) and layer (lower ones are drawn first; 0) }.
 function prism(ring, base, top, role = "wall") {
   const r = ccw(ring), faces = [];
   for (let i = 0; i < r.length; i++) {
@@ -130,6 +132,9 @@ export const MODELS = {
   "empire-state-building": { orient: "fixed", angle: -29.07, build: () => EMPIRE_STATE_TIERS.flatMap(([base, top, ring]) =>
     // The crown above the 86th-floor deck is lit at night: trim.
     prism(ring, base, top, base >= 309 ? "trim" : "wall")) },
+
+  // Fenway Park (1912): the open bowl round its field (scripts/models/fenway-park.mjs), north up.
+  "fenway-park": { orient: "fixed", angle: 0, build: () => fenwayFaces(prism) },
 
   // USS Constitution (1797) at Pier 1, Charlestown Navy Yard: her hull on the outline the map
   // data gives, three masts (main to 62 m above the water), three yards on each with the sails
@@ -263,9 +268,9 @@ export function landmarkFeatures(landmarks, { lean = DEFAULT_LEAN } = {}) {
     const drawn = faces
       .map((face) => ({ face, n: normal(face.pts), near: face.pts.reduce((s, [, y, z]) => s - lean * y + z, 0) / face.pts.length }))
       .filter(({ n }) => n[0] * view[0] + n[1] * view[1] + n[2] * view[2] > 1e-6)
-      .sort((a, b) => a.near - b.near);
+      .sort((a, b) => (a.face.layer ?? 0) - (b.face.layer ?? 0) || a.near - b.near);
     for (const { face, n } of drawn) {
-      const shade = Math.max(0, Math.min(1, 0.35 + 0.65 * (n[0] * light[0] + n[1] * light[1] + n[2] * light[2])));
+      const shade = face.shade ?? Math.max(0, Math.min(1, 0.35 + 0.65 * (n[0] * light[0] + n[1] * light[1] + n[2] * light[2])));
       const ring = face.pts.map(project);
       ring.push(ring[0]);
       features.push({ type: "Feature", properties: { ...props, part: face.role, shade: Math.round(shade * 100) / 100, key: key++ }, geometry: { type: "Polygon", coordinates: [ring] } });

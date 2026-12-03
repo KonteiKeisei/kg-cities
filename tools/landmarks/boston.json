@@ -171,6 +171,7 @@
     {
       "id": "seed:VtDyya0Cvws0juXT",
       "name": "Fenway Park",
+      "model": "fenway-park",
       "find": "Fenway Park",
       "from": 1912,
       "text": "The Red Sox's 1912 ballpark, squeezed into its block with the Green Monster in left field. This October the Sox are a strike away from the World Series.",
