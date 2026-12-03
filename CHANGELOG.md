@@ -1,5 +1,12 @@
 # KG Cities changelog
 
+## 0.17.10
+
+- City maps are kept on each player's computer (up to 400 MB, the parts used longest ago go first), so opening a city again after a reload reads the map from there instead of downloading it. Cities already generated work as they are.
+- Each time a city scene opens, the start of its map file (16 KB) is checked on the server. When the city was downloaded again, the old parts are deleted and the new map is used, also while the scene is open. Before, a scene open at that moment could read the new file as if it were the old one.
+- For KLC and other tools: `api.mapCache.size()` says how much is kept for this server, and `api.mapCache.clear()` deletes it.
+- Where the browser's storage is missing, full or failing, or the server does not say which version of the file it sends, the map comes from the server as before.
+
 ## 0.17.9
 
 - Flash Token Bar 5e opens on its PCs tab on a fresh load and every time the scene changes, on every scene. Before, a city scene with a party token switched it to the Groups tab. A tab you pick still holds until the next scene.

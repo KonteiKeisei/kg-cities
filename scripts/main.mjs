@@ -1,4 +1,5 @@
 import { canvasScaleForTileZoom, latLonToScene, makeFrame, sceneToLatLon } from "./geo.mjs";
+import { mapCache } from "./map-cache.mjs";
 import { CityLayer } from "./map-layer.mjs";
 import { DATA_VERSION, generateCity, isUpdating, loadCities, loadCityPack, openGenerator, refreshTransit, updateCityData } from "./generator.mjs";
 import { DEFAULT_TILT, NIGHT_MIN_SCALE, leanFor } from "./style.mjs";
@@ -593,6 +594,11 @@ Hooks.once("init", () => {
 
   game.modules.get(MODULE_ID).api = {
     get layer() { return layer; },
+    /**
+     * The city maps kept on this computer for this server address (KLC shows and clears them):
+     * size() and clear() both answer { bytes, pieces }; clear() throws when it could not delete.
+     */
+    mapCache: { size: async () => mapCache().size(), clear: async () => mapCache().clear() },
     cities: () => loadCities(),
     generate: () => openGenerator(),
     /** Rebuild a city's data and update its scenes (no new scene); refresh: download it fresh. */

@@ -2,6 +2,7 @@ import { createMapRoot, screenInScene } from "./canvas-util.mjs";
 import { TILE_SIZE, makeFrame, sceneToLatLon, sceneToWorld } from "./geo.mjs";
 import { hiddenBuildingIds, leanFeatures, shadowFeatures } from "./lean.mjs";
 import { landmarkAt, landmarkBuildingIds, landmarkFeatures, landmarkItems, landmarkNeighbours } from "./landmarks.mjs";
+import { mapCache } from "./map-cache.mjs";
 import { Archive } from "./pmtiles.mjs";
 import { buildingsInAreas } from "./derive.mjs";
 import { ATTRIBUTION } from "./download.mjs";
@@ -232,8 +233,9 @@ export class CityLayer {
     let maplibregl, tall, lights;
     try {
       maplibregl = await loadMapLibre();
-      if (!archives.has(options.key)) archives.set(options.key, new Archive(files.map));
-      await archives.get(options.key).init().catch((err) => {
+      if (!archives.has(options.key)) archives.set(options.key, new Archive(files.map, { cache: mapCache() }));
+      // Every time a scene is drawn: the file may have been replaced since it was opened.
+      await archives.get(options.key).refresh().catch((err) => {
         archives.delete(options.key);
         err.mapUnreadable = true;
         throw err;

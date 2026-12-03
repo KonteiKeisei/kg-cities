@@ -21,10 +21,12 @@
   const cities = await (await fetch("../data/cities/index.json")).json();
   const city = cities.find((c) => c.id === (q.get("city") ?? "boston")) ?? cities[0];
   // ?archive=1 reads .cache/<city>/map.pmtiles (from tools/dry-run-generate.mjs), as Foundry will.
+  // &cache=1 keeps its pieces on this computer too. window.archive.stats counts both.
   let tiles;
   if (q.get("archive")) {
     const { Archive } = await import("../scripts/pmtiles.mjs");
-    const archive = new Archive(`../.cache/${city.id}/map.pmtiles`);
+    const archive = new Archive(`../.cache/${city.id}/map.pmtiles`, { cache: q.get("cache") ? (await import("../scripts/map-cache.mjs")).mapCache() : null });
+    window.archive = archive;
     maplibregl.addProtocol("kgcities", async (params) => {
       const [, z, x, y] = params.url.slice(11).split("/");
       const bytes = await archive.tile(+z, +x, +y);
