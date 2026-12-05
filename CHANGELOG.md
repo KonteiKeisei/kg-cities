@@ -1,5 +1,9 @@
 # KG Cities changelog
 
+## 0.17.14
+
+- Marked compatible with Foundry 14, after a review against Foundry 14.371 and dnd5e 6.1. Foundry 13 still works.
+
 ## 0.17.13
 
 - A landmark's name shows once. The map's own label for the same place is left out when its name is nearly the landmark's ("Boston Citgo sign" at the Citgo Sign), in every city. Before, the two names had to match exactly.
