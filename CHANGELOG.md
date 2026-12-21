@@ -1,6 +1,8 @@
 # KG Cities changelog
 
-## Unreleased
+## 0.17.17 (beta)
+
+**Beta:** the Peddler support is still being tested, and this version has not been tried in a live world with Peddler yet. Please report anything odd.
 
 - **Only the GM opens shops.** The **Shop** button and **Shift+click** open a store's shop on the players' screens, and its GM window (Peddler's Shop Settings, or the Item Piles merchant) on yours.
 - **Who shops**: the players of the party or character tokens you have selected, or every connected player when none is selected. Each shops as their assigned character, or one they own when none is assigned, so Peddler no longer finds nobody to shop. With no player connected, you go in as a player's character yourself.
