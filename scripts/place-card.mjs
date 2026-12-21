@@ -359,7 +359,7 @@ function cardClass() {
         journal ? `<button type="button" class="btn" data-act="journal" data-tooltip="Open ${esc(journal.name)}"><i class="fa-solid fa-book-open"></i> Journal</button>` : "",
         d.phone && !rumoured ? `<button type="button" class="btn" data-act="phone" ${d.phone.here ? "" : "disabled"} data-tooltip="${esc(d.phone.here ? `Use the ${d.phone.label.toLowerCase()}` : "Only once you are there")}"><i class="fa-solid fa-phone"></i> ${esc(d.phone.label)}</button>` : "",
         d.bank && !rumoured ? `<button type="button" class="btn" data-act="bank" ${d.bank.here ? "" : "disabled"} data-tooltip="${esc(d.bank.here ? (d.bank.label === "ATM" ? "Use the machine" : "Go to a teller") : "Only once you are there")}"><i class="fa-solid ${d.bank.label === "ATM" ? "fa-money-bill-wave" : "fa-building-columns"}"></i> ${esc(d.bank.label)}</button>` : "",
-        d.shop && !rumoured ? `<button type="button" class="btn" data-act="shop" ${d.shop.here ? "" : "disabled"} data-tooltip="${esc(d.shop.here ? "Look around the store" : "Only once you are there")}"><i class="fa-solid fa-cart-shopping"></i> Shop</button>` : "",
+        d.shop && !rumoured ? `<button type="button" class="btn" data-act="shop" data-tooltip="Open it for the selected party or characters, or for every connected player. Right-click: view it as a player, settings"><i class="fa-solid fa-cart-shopping"></i> Shop</button>` : "",
         `<span class="grow"></span>`,
         gm && d.img ? `<button type="button" class="btn" data-act="share" aria-label="Show the art to players" data-tooltip="Show the art to players"><i class="fa-solid fa-image"></i></button>` : "",
         gm ? `<button type="button" class="btn" data-act="edit"><i class="fa-solid fa-pen-to-square"></i> Edit</button>` : ""
@@ -431,6 +431,11 @@ function cardClass() {
       if (!content.kgcBound) {
         content.kgcBound = true;
         content.addEventListener("click", (e) => this.#click(e));
+        content.addEventListener("contextmenu", (e) => {
+          if (!e.target.closest?.('[data-act="shop"]')) return;
+          e.preventDefault();
+          this.cards.deps.shopMenu?.(this.ref, { x: e.clientX, y: e.clientY });
+        });
         content.addEventListener("input", () => this.#markDirty());
         content.addEventListener("change", () => this.#markDirty());
         content.addEventListener("dragover", (e) => { if (e.target.closest?.("[data-drop]")) e.preventDefault(); });

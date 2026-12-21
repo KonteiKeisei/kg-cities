@@ -39,10 +39,10 @@ export class HoverCard {
   /**
    * landmarks: a LandmarkStore; search: SearchData (addresses); isEditing(): edit mode is on;
    * openCard(lm): open its place card; enterScene(lm, scene): the GM goes to its scene;
-   * hasShop(lm), openShop(lm): a store's shop, for this user.
+   * hasShop(lm), openShop(lm), shopMenu(lm, { x, y }): a store's shop, for the GM.
    */
-  constructor({ landmarks, search, isEditing, openCard, enterScene, hasShop = () => false, openShop = null }) {
-    Object.assign(this, { landmarks, search, isEditing, openCard, enterScene, hasShop, openShop });
+  constructor({ landmarks, search, isEditing, openCard, enterScene, hasShop = () => false, openShop = null, shopMenu = null }) {
+    Object.assign(this, { landmarks, search, isEditing, openCard, enterScene, hasShop, openShop, shopMenu });
     this.layer = null;
     this.el = null;
     this.hovered = null;
@@ -215,7 +215,7 @@ export class HoverCard {
     const scene = game.user.isGM && lm.scene ? game.scenes.get(lm.scene) : null;
     const vis = visibilityOf(lm);
     const gm = game.user.isGM && vis !== "discovered" ? `<span class="badge gm">${esc(VISIBILITY[vis])} to players</span>` : "";
-    const text = this.hasShop(lm) ? `<span><i class="fa-solid fa-cart-shopping"></i> Click for the card · <b>Shift</b>-click to shop</span>`
+    const text = this.hasShop(lm) ? `<span><i class="fa-solid fa-cart-shopping"></i> Click for the card · <b>Shift</b>-click to open the shop · <b>Right</b>-click for more</span>`
       : scene ? `<span><i class="fa-solid fa-film"></i> Click for the card · <b>Shift</b>-click to view <b>${esc(scene.name)}</b></span>`
       : `<span><i class="fa-solid fa-hand-pointer"></i> Click for the card</span>`;
     return `<div class="foot">${text}${gm}</div>`;
@@ -226,23 +226,30 @@ export class HoverCard {
   /* ---------------------------------------- */
 
   #down(event) {
-    if (event.button !== 0) return;
+    // The right button is only for a store's shop menu (a drag with it pans the map).
+    if (event.button !== 0 && event.button !== 2) return;
     // A click on a token (a party standing on a landmark) is the token's, not the landmark's;
     // one on the interface is the interface's.
     if (this.#blocked(event)) { this.click = null; return; }
-    this.click = { x: event.global.x, y: event.global.y, t: Date.now() };
+    this.click = { x: event.global.x, y: event.global.y, t: Date.now(), button: event.button };
   }
 
   #up(event) {
     const c = this.click;
     this.click = null;
-    if (!c || !this.layer || this.isEditing()) return;
+    if (!c || c.button !== event.button || !this.layer || this.isEditing()) return;
     if (Math.hypot(event.global.x - c.x, event.global.y - c.y) > CLICK_PX || Date.now() - c.t > CLICK_MS) return;
     const id = this.layer.landmarkAt(event.getLocalPosition(canvas.stage));
-    if (id) this.open(id, { shift: event.shiftKey });
+    if (!id) return;
+    if (event.button !== 2) return this.open(id, { shift: event.shiftKey });
+    const lm = this.landmarks.get(id);
+    if (!lm || !this.hasShop(lm)) return;
+    this.hide();
+    const rect = canvas.app.view.getBoundingClientRect();
+    this.shopMenu?.(lm, { x: rect.left + event.global.x, y: rect.top + event.global.y });
   }
 
-  /** Everyone: the place card. Shift-click opens a store's shop at once, or else views the GM a linked scene. */
+  /** Everyone: the place card. The GM's shift-click opens a store's shop for the players, or else views a linked scene. */
   async open(id, { shift = false } = {}) {
     const lm = this.landmarks.get(id);
     if (!lm) return;

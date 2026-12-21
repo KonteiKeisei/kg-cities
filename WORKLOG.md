@@ -3,6 +3,13 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-21 13:11 | Claude | done
+Task: Only the GM opens shops: for every connected player, each as their own character; right-click for view as a player and settings.
+Files: scripts/shops.mjs, scripts/main.mjs, scripts/ui-card.mjs, scripts/place-card.mjs, styles/cities.css, tests/shops.test.mjs, README.md, CHANGELOG.md
+Result: The GM's Shop button or Shift+click opens the shop for the players of the selected party or characters, else every connected player, else for the GM as a player character. Peddler takes no buyer, so each client sets game.user.character locally (updateSource, not saved) before openShop. Right-click menu: open, view as a character, settings, sheet. 138 tests pass. Built dist/kg-cities-0.17.17.zip.
+Released as v0.17.17, a beta (the commit tagged v0.17.17).
+Left: Untested in live Foundry with Peddler. tools/bank-harness.html lacks a game.settings stub, so its Chain stores window no longer draws.
+
 ## 2026-12-21 13:02 | Claude | done
 Task: Shop buttons open Peddler or Item Piles, whichever the shop uses; Shift+click a store on the map opens its shop.
 Files: scripts/shops.mjs (new), scripts/main.mjs, scripts/ui-card.mjs, scripts/ui-chains.mjs (hint text), tests/shops.test.mjs (new), README.md, CHANGELOG.md
