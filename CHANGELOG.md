@@ -1,5 +1,10 @@
 # KG Cities changelog
 
+## 0.17.15
+
+- The travel window no longer stays on "Finding the way" for ever. With the city's streets already loaded, the way could be found while the window was still opening, and was then never shown.
+- If the streets cannot be loaded, the travel window says why and Teleport still works. Addresses that are slow to load no longer hold it up.
+
 ## 0.17.14
 
 - Marked compatible with Foundry 14, after a review against Foundry 14.371 and dnd5e 6.1. Foundry 13 still works.

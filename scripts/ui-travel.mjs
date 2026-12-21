@@ -15,6 +15,15 @@ const TABS = [["walk", "Walk", "fa-person-walking"], ["train", "Train", "fa-trai
 
 export { isVehicle };
 
+/** How long the window waits (ms) for the addresses, which are only names, and for the streets. */
+const LIMITS = { address: 4000, route: 60000 };
+/** A promise's answer, or an error once it has taken too long. */
+function within(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the streets took too long to load")), ms); })])
+    .finally(() => clearTimeout(timer));
+}
+
 /** A vehicle's travel record: its owner, passenger seats and speeds. */
 function vehicleOf(actor) {
   const f = actor.getFlag(ID, "vehicle") ?? {};
@@ -32,7 +41,8 @@ const chip = (a, extra = "") => `<span class="chip ${extra}"><span class="av" st
  */
 export function openTravel(controller, ctx, deps) {
   const app = new (travelClass())({ controller, ctx, deps });
-  app.render({ force: true });
+  app.opened = app.render({ force: true });
+  app.opened.catch((err) => { console.error(`${ID} | travel`, err); ui.notifications.error(`KG Cities: ${err.message}`); });
   return app;
 }
 
@@ -56,7 +66,7 @@ function travelClass() {
       this.keep = "walk";
       this.teleportMode = "instant";
       this.routes = null;
-      this.#plan();
+      this.#plan().catch((err) => { console.error(`${ID} | travel`, err); ui.notifications.error(`KG Cities: ${err.message}`); });
     }
 
     get title() { return `Travel: ${this.ctx.token.name}`; }
@@ -72,18 +82,22 @@ function travelClass() {
     }
 
     async #plan() {
-      const { from, to } = this.ctx;
-      const [walk, drive, a, b] = await Promise.all([
-        this.controller.route(from, to, { mode: "walk" }).catch(() => null),
-        this.controller.route(from, to, { mode: "drive" }).catch(() => null),
-        this.deps.describe(from).catch(() => ""), this.deps.describe(to).catch(() => "")
-      ]);
-      this.routes = { walk, drive, train: await this.#planTrain(from, to) };
+      const { from, to } = this.ctx, limits = this.deps.limits ?? LIMITS;
+      // Why there is no way, when it is a fault (the streets would not load) and not the map.
+      let problem = null;
+      const way = (mode) => within(this.controller.route(from, to, { mode }), limits.route)
+        .catch((err) => { console.error(`${ID} | ${mode} route`, err); problem = String(err?.message ?? err); return null; });
+      const name = (p) => within(this.deps.describe(p), limits.address).catch(() => "");
+      const [walk, drive, a, b] = await Promise.all([way("walk"), way("drive"), name(from), name(to)]);
+      this.routes = { walk, drive, problem, train: problem ? null : await this.#planTrain(from, to) };
       this.where = { from: a || "Here", to: b || "There" };
       if (!walk && drive) this.tab = "taxi";
       if (!walk && !drive) this.tab = "teleport";
       this.keep = walk ? "walk" : drive ? "taxi" : "walk";
-      if (this.rendered) this.render();
+      // With the streets already loaded the way is found while the window is still opening, when a
+      // render would be skipped: draw it once it is open (unless it has been closed meanwhile).
+      await this.opened?.catch(() => {});
+      if (this.rendered) await this.render();
     }
 
     /**
@@ -135,7 +149,7 @@ function travelClass() {
       return `<div class="tv">
         <header class="head"><div class="route">${esc(this.where.from)} <span class="arrow">→</span> ${esc(this.where.to)}</div>
           <div class="sub">${esc(clockAt(now))} · ${esc(this.ctx.token.name)}</div></header>
-        ${who}${tabs}<div class="pane">${panes[this.tab]}</div></div>
+        ${who}${tabs}${r.problem ? `<p class="warn"><i class="fa-solid fa-triangle-exclamation"></i> The way could not be worked out: ${esc(r.problem)}. Teleport still works.</p>` : ""}<div class="pane">${panes[this.tab]}</div></div>
         <footer class="foot"><span class="grow">${esc(go.note ?? "Cancel puts the token back.")}</span>
           <button type="button" class="btn" data-act="cancel">Cancel</button>
           <button type="button" class="btn primary" data-act="go" ${go.ok ? "" : "disabled"}>${esc(go.label)}</button></footer>`;
