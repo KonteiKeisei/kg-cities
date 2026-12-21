@@ -26,7 +26,8 @@ import { formatNumber, sameNumber } from "./phone-core.mjs";
 import { Payroll, jobsOf, saveJobs } from "./payroll.mjs";
 import { PayrollUI } from "./ui-payroll.mjs";
 import { openChainStores } from "./ui-chains.mjs";
-import { Bank, isMerchant, itemPiles } from "./bank.mjs";
+import { Bank } from "./bank.mjs";
+import { openShop, shopActorOf } from "./shops.mjs";
 import { openBank, refreshBank } from "./ui-bank.mjs";
 import { installCurrencyExpressions } from "./currency-expressions.mjs";
 import { setupCityRail } from "./city-rail.mjs";
@@ -199,11 +200,15 @@ async function landmarksFromModules(c) {
 }
 const landmarkOrAdded = { get: (id) => landmarks.get(id) ?? addedLandmarks.find((a) => a.id === id) ?? null };
 const trail = new SceneTrail({ getLandmark: async (city, id) => (await cityLandmarks(city)).find((l) => l.id === id) ?? null });
-const cards = new PlaceCards(placeCardSource());
+const cardSource = placeCardSource();
+const cards = new PlaceCards(cardSource);
 const openCard = (lm, { edit = false } = {}) => cityId && cards.open({ kind: "landmark", city: cityId, id: lm.id }, { edit });
 const card = new HoverCard({
   landmarks: landmarkOrAdded, search: searchData, isEditing: () => !!editor?.editing,
-  openCard, enterScene: (lm, scene) => enterScene(cityId, lm, scene, false)
+  openCard, enterScene: (lm, scene) => enterScene(cityId, lm, scene, false),
+  // A store's shop, once the user knows the place (its card hides the button until then).
+  hasShop: (lm) => (game.user.isGM || visibilityOf(lm) === "discovered") && !!shopActorOf(lm),
+  openShop: (lm) => cityId && cardSource.shop({ kind: "landmark", city: cityId, id: lm.id })
 });
 editor = new PoiEditor({
   places, landmarks, search: searchData, card, api: projection, openCard,
@@ -272,14 +277,14 @@ function placeCardSource() {
       const journal = lm.journal ?? lm.page ?? null;
       const phone = lm.phone?.number && DEVICES[lm.phone.kind] ? lm.phone : null;
       const phoneEntry = phone ? placePhone(ref.city, lm.id) : null;
-      // A bank's teller or ATM, a chain store's Item Piles shop: for a character standing there.
-      const shopActor = lm.chainActor && itemPiles() ? fromUuidSync(lm.chainActor, { strict: false }) : null;
+      // A bank's teller or ATM, a chain store's shop (Peddler or Item Piles): for a character standing there.
+      const shopActor = shopActorOf(lm);
       const present = (lm.bank || shopActor) && (game.user.isGM || !!speakerAt(placeOf(ref.city, lm)));
       return {
         rows: phone && (game.user.isGM || vis === "discovered") ? [[DEVICES[phone.kind].label, formatNumber(phone.number)]] : [],
         phone: phone ? { label: DEVICES[phone.kind].label, here: game.user.isGM || !!(phoneEntry && speakerAt(phoneEntry)) } : null,
         bank: lm.bank ? { label: lm.atm ? "ATM" : "Bank", here: present } : null,
-        shop: shopActor && isMerchant(shopActor) ? { here: present } : null,
+        shop: shopActor ? { here: present } : null,
         name: lm.name || "Landmark", type: haven ? "Safe haven" : "Point of interest", tone: haven ? "haven" : "gold", icon: haven ? "fa-house-chimney" : "fa-landmark",
         subtitle: [address?.text, address?.area, here ? "" : cityName].filter(Boolean).join(" · "),
         img: lm.img ?? "", known, gmNotes: lm.gmNotes ?? "", rumours: lm.rumours ?? "", visibility: vis,
@@ -339,12 +344,11 @@ function placeCardSource() {
       openBank(bank, { city: ref.city, id: lm.id, name: address?.text ?? lm.name, bank: lm.bank, atm: !!lm.atm }, actor);
     },
     async shop(ref) {
-      const lm = await find(ref), api = itemPiles();
-      const shop = lm?.chainActor && api ? await fromUuid(lm.chainActor) : null;
-      if (!shop || !isMerchant(shop)) return ui.notifications.warn("This store has no shop to open.");
+      const lm = await find(ref), shop = shopActorOf(lm);
+      if (!shop) return ui.notifications.warn("This store has no shop to open.");
       const actor = speakerAt(placeOf(ref.city, lm));
       if (!actor && !game.user.isGM) return ui.notifications.warn("Your character has to be there.");
-      try { await api.renderItemPileInterface(shop, actor ? { inspectingTarget: actor } : {}); } catch (err) { ui.notifications.error(`KG Cities: ${err.message}`); }
+      try { await openShop(shop, actor); } catch (err) { ui.notifications.error(`KG Cities: ${err.message}`); }
     },
     newNumber: () => newNumber(),
     async placeChoices(ref) {

@@ -101,7 +101,7 @@ export function openChainStores(deps) {
         }[this.tab];
         const shop = this.tab === "electronics" ? `<div class="ch-shop">${itemPiles()
           ? `<button type="button" class="btn" data-act="make-shop"><i class="fa-solid fa-satellite-dish"></i> Make / repair the Radio Shack</button><span class="hint">Creates the shop or adds missing catalog items to the selected merchant. Keeps existing items and prices. All stores share its 49-item catalog, with unlimited stock and no buybacks.</span>`
-          : `<span class="hint">The shop needs the <b>Item Piles</b> module: with it, each store's card has a Shop button. Without it, the stores are placed and linked to any actor you pick.</span>`}</div>` : "";
+          : `<span class="hint">Making this shop needs the <b>Item Piles</b> module. Without it, the stores are placed and linked to any actor you pick; one that is a <b>Peddler</b> shop gets a Shop button on each store's card.</span>`}</div>` : "";
         content.innerHTML = `<div class="ch-body">
           ${tabs}
           <div class="ch-scroll">

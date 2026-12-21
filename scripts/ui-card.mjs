@@ -38,10 +38,11 @@ function tokenUnder(target) {
 export class HoverCard {
   /**
    * landmarks: a LandmarkStore; search: SearchData (addresses); isEditing(): edit mode is on;
-   * openCard(lm): open its place card; enterScene(lm, scene): the GM goes to its scene.
+   * openCard(lm): open its place card; enterScene(lm, scene): the GM goes to its scene;
+   * hasShop(lm), openShop(lm): a store's shop, for this user.
    */
-  constructor({ landmarks, search, isEditing, openCard, enterScene }) {
-    Object.assign(this, { landmarks, search, isEditing, openCard, enterScene });
+  constructor({ landmarks, search, isEditing, openCard, enterScene, hasShop = () => false, openShop = null }) {
+    Object.assign(this, { landmarks, search, isEditing, openCard, enterScene, hasShop, openShop });
     this.layer = null;
     this.el = null;
     this.hovered = null;
@@ -214,7 +215,8 @@ export class HoverCard {
     const scene = game.user.isGM && lm.scene ? game.scenes.get(lm.scene) : null;
     const vis = visibilityOf(lm);
     const gm = game.user.isGM && vis !== "discovered" ? `<span class="badge gm">${esc(VISIBILITY[vis])} to players</span>` : "";
-    const text = scene ? `<span><i class="fa-solid fa-film"></i> Click for the card · <b>Shift</b>-click to view <b>${esc(scene.name)}</b></span>`
+    const text = this.hasShop(lm) ? `<span><i class="fa-solid fa-cart-shopping"></i> Click for the card · <b>Shift</b>-click to shop</span>`
+      : scene ? `<span><i class="fa-solid fa-film"></i> Click for the card · <b>Shift</b>-click to view <b>${esc(scene.name)}</b></span>`
       : `<span><i class="fa-solid fa-hand-pointer"></i> Click for the card</span>`;
     return `<div class="foot">${text}${gm}</div>`;
   }
@@ -240,7 +242,7 @@ export class HoverCard {
     if (id) this.open(id, { shift: event.shiftKey });
   }
 
-  /** Everyone: the place card. The GM's shift-click views a linked scene at once. */
+  /** Everyone: the place card. Shift-click opens a store's shop at once, or else views the GM a linked scene. */
   async open(id, { shift = false } = {}) {
     const lm = this.landmarks.get(id);
     if (!lm) return;
@@ -249,6 +251,7 @@ export class HoverCard {
       if (game.user.isGM) Hooks.callAll("kgCities.airport", { airport: lm.airport, scene: canvas.scene });
       return;
     }
+    if (shift && this.hasShop(lm)) return this.openShop(lm);
     const scene = game.user.isGM && lm.scene ? game.scenes.get(lm.scene) : null;
     if (scene && shift) return this.enterScene(lm, scene);
     return this.openCard(lm);

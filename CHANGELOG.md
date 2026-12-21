@@ -1,5 +1,12 @@
 # KG Cities changelog
 
+## 0.17.16 (beta)
+
+**Beta:** the Peddler support is out for testing. It has not been tried in a live world with Peddler yet, so please report anything odd. Item Piles shops should work as before.
+
+- **Peddler shops**: a store's **Shop** button opens its shop in Peddler or in Item Piles, whichever the shop's actor is set up in. An actor set up in both opens in Peddler.
+- **Shift+click a store** on the map to open its shop at once, without the card. For a store with a shop, this takes the place of the GM's Shift+click to its scene; the card still has the scene's buttons.
+
 ## 0.17.15
 
 - The travel window no longer stays on "Finding the way" for ever. With the city's streets already loaded, the way could be found while the window was still opening, and was then never shown.
