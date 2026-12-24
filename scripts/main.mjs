@@ -560,7 +560,7 @@ Hooks.once("init", () => {
   // Item Piles currency abbreviations that do sums ("${#/10}": gold read as dollars).
   register("currencyExpressions", {
     name: "Dollars in Item Piles",
-    hint: "Lets an Item Piles currency abbreviation do sums on its amount, so coins read as dollars: \"${#/10}\" shows 799 gold as $79.9. Set the abbreviations in Item Piles' currency settings. Needs a reload.",
+    hint: "Lets an Item Piles currency abbreviation do sums on its amount, so coins read as dollars: \"${#/4}\" shows 799 gold as $199.75. Set the abbreviations in Item Piles' currency settings. Needs a reload.",
     scope: "world", config: true, type: Boolean, default: true, requiresReload: true
   });
   if (game.modules.get("item-piles")?.active && game.settings.get(MODULE_ID, "currencyExpressions")) installCurrencyExpressions();

@@ -1,7 +1,7 @@
 // Currency expressions for Item Piles: a currency's abbreviation may do sums on its amount, so
 // coins read as dollars. "{#}" is the amount as it is; "{#/10}" is the amount divided by 10;
 // anything after the # is put after the amount and worked out ("${#/1000}", "{#*5}¢",
-// "${#/100).toFixed(2}"). With dnd5e coins at 1000 copper a dollar, gold reads "${#/10}".
+// "${#/100).toFixed(2}"). A gold piece is a quarter, so gold reads "${#/4}".
 //
 // Item Piles writes every price by `abbreviation.replace("{#}", amount)` and checks for the
 // token with `abbreviation.includes("{#}")` (3.3.4: getPriceArray, getStringFromCurrencies,

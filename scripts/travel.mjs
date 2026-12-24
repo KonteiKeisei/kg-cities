@@ -77,11 +77,6 @@ export class TravelController {
     // With KG Transit: a party's way on after its train (walk from the station to where it was
     // going), by party token id: { scene, destinationId, from, to, destination, label }.
     register("onward", { scope: "world", config: false, type: Object, default: {} });
-    register("dollarRate", {
-      name: "Cab fares: copper per dollar",
-      hint: "What a period dollar is worth in copper. 1000 makes a dollar one platinum piece, as KG Transit counts fares; with KG Transit installed, its own setting is used instead.",
-      scope: "world", config: !game.modules.get("kg-transit")?.active, type: Number, default: 1000, range: { min: 10, max: 10000, step: 10 }
-    });
 
     Hooks.on("preMoveToken", (doc, movement, operation) => this.#caught(doc, movement, operation));
     Hooks.on("canvasReady", () => { this.#drawLines(); this.#drawPanel(); this.#run(); this.onTrips?.(); });
@@ -113,11 +108,8 @@ export class TravelController {
     try { return !!this.transit()?.drivingClock?.(); } catch { return false; }
   }
 
-  /** Copper per period dollar: KG Transit's setting when it is installed, else ours. */
-  dollarRate() {
-    try { if (game.modules.get("kg-transit")?.active) return Number(game.settings.get("kg-transit", "dollarRate")) || 1000; } catch { /* not registered */ }
-    return Number(game.settings.get(ID, "dollarRate")) || 1000;
-  }
+  /** What a dollar is in money.mjs's values: a platinum piece. */
+  dollarRate() { return 1000; }
 
   /* ---------------------------------------- */
   /*  The drag                                 */

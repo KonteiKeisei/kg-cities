@@ -56,6 +56,11 @@ function clear(token) {
   token.kgcCommsKey = "";
 }
 
+/** Above everything else drawn on the token, such as a group's portraits, which arrive later. */
+export function keepOnTop(token) {
+  if (token.kgcComms && token.children.at(-1) !== token.kgcComms) token.addChild(token.kgcComms);
+}
+
 const isFar = token => (token.kgcFitFactor ?? 1) > 1;
 
 function draw(token) {
@@ -66,7 +71,7 @@ function draw(token) {
   const key = badges.length ? JSON.stringify([badges, w, h, far]) : "";
   token.kgcCommsFar = far;
   token.kgcCommsNow ??= () => draw(token);
-  if ((token.kgcCommsKey ?? "") === key && (!key || token.kgcComms?.parent === token)) return;
+  if ((token.kgcCommsKey ?? "") === key && (!key || token.kgcComms?.parent === token)) return keepOnTop(token);
   clear(token);
   if (!key) return;
   const root = token.kgcComms = new PIXI.Container();

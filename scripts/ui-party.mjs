@@ -165,6 +165,7 @@ class PartyPortraits {
     const root = token.kgcPartyPortraits = new PIXI.Container();
     root.eventMode = "none";
     token.addChild(root);
+    if (token.kgcComms) token.addChild(token.kgcComms); // the radio and pager badges stay on top
     const layout = portraitLayout(w, h, members.length), d = Math.min(w, h);
     const glow = new PIXI.Graphics();
     glow.blendMode = PIXI.BLEND_MODES.ADD;

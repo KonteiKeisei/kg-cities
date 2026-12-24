@@ -1,5 +1,17 @@
 # KG Cities changelog
 
+## 0.18.12 (beta)
+
+- **Coins on sheets are US coins.** A gold piece is a quarter, a platinum piece a dollar, electrum a dime, silver a nickel and copper a penny. Before, a gold piece counted as 10 cents, so wallets were worth less than they should be. This covers wallets, bank deposits and withdrawals, paychecks, bills, cab fares and payphones.
+- Characters keep the coins they have. Their value in dollars changes with this update. Bank balances were already in dollars and stay as they are.
+- Update KG Transit to 4.11.0 as well, so train and plane fares count coins the same way.
+- The "copper per dollar" setting is gone: a dollar is always one platinum piece.
+- If you show dollars in Item Piles, change gold there from `${#/10}` to `${#/4}`. The README lists the other coins.
+
+## 0.18.11 (beta)
+
+- Fixed: a group token's communication badges were drawn under its portraits and ring. They are now on top.
+
 ## 0.18.10 (beta)
 
 - **Fixed: night vision goggles set up in Power Config gave no night vision.** Linking a device to an activity switched the battery but skipped the activity's own effects. Now they are on the character while the device is on, and come off when it is switched off or runs out. A device that was already on needs switching off and on once.

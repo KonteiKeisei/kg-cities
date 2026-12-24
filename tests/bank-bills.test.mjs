@@ -40,11 +40,11 @@ function character({ home = HOME, jobs = [], gp = 0, box = false }) {
   return a;
 }
 const run = async (t) => { game.time.worldTime = t; await payroll.runDue(); };
-const wallet = (a) => a.system.currency.pp + a.system.currency.gp / 10 + a.system.currency.sp / 100 + a.system.currency.ep / 20 + a.system.currency.cp / 1000;
+const wallet = (a) => a.system.currency.pp + a.system.currency.gp / 4 + a.system.currency.sp / 20 + a.system.currency.ep / 10 + a.system.currency.cp / 100;
 const job = (part) => ({ id: "j", title: "Laborer", type: "weekly", rate: 300, every: 7, paid: "cash", next: 7 * DAY, ...part });
 
 test("the bills come out of the pay, and only on payday", async () => {
-  const a = character({ jobs: [job()], gp: 500 }); // $50
+  const a = character({ jobs: [job()], gp: 200 }); // $50
   await run(6 * DAY);
   assert.equal(messages.length, 0);
   await run(7 * DAY);
@@ -72,7 +72,7 @@ test("a deposit box's rent comes out too, a quarter a week, living costs on or o
 });
 
 test("no job: no bills, the wallet is left alone", async () => {
-  const a = character({ gp: 500, box: true });
+  const a = character({ gp: 200, box: true });
   await run(90 * DAY);
   assert.equal(wallet(a), 50);
   assert.equal(homeOf(a).owed, 0);
@@ -80,7 +80,7 @@ test("no job: no bills, the wallet is left alone", async () => {
 });
 
 test("a check too small leaves the rest overdue, paid from the wallet in parts", async () => {
-  const a = character({ jobs: [job({ rate: 100 })], gp: 300 }); // $30
+  const a = character({ jobs: [job({ rate: 100 })], gp: 120 }); // $30
   await run(14 * DAY);
   assert.equal(homeOf(a).owed, 93, "$46.50 twice");
   assert.equal(wallet(a), 30, "never taken without asking");

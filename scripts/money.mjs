@@ -1,13 +1,13 @@
-// Money in dnd5e coins, as KG Transit counts it (its fare.mjs): values in copper, pp 1000, gp 100,
-// ep 50, sp 10, cp 1. A period dollar is worth a setting's copper (KG Transit's when it is
-// installed, so cab and train fares agree). Pure: no Foundry.
+// Money in the sheets' coins, which are US coins: pp a dollar, gp a quarter, ep a dime, sp a nickel,
+// cp a penny. Values are in thousandths of a dollar (called copper in this code), as KG Transit
+// counts them when KG Cities runs (its fare.mjs), so cab and train fares agree. Pure: no Foundry.
 
 export const COINS = [
   { key: "pp", value: 1000, label: "pp" },
-  { key: "gp", value: 100, label: "gp" },
-  { key: "ep", value: 50, label: "ep" },
-  { key: "sp", value: 10, label: "sp" },
-  { key: "cp", value: 1, label: "cp" }
+  { key: "gp", value: 250, label: "gp" },
+  { key: "ep", value: 100, label: "ep" },
+  { key: "sp", value: 50, label: "sp" },
+  { key: "cp", value: 10, label: "cp" }
 ];
 
 export function walletValue(currency = {}) {
@@ -39,6 +39,7 @@ export function addCopper(currency, copper) {
  * null when the wallet is short.
  */
 export function pay(currency, price) {
+  price = Math.round(price / 10) * 10; // A penny is the smallest coin.
   const have = Object.fromEntries(COINS.map((c) => [c.key, Math.max(0, Math.floor(Number(currency?.[c.key]) || 0))]));
   if (price <= 0) return { paid: makeChange(0), change: makeChange(0), after: have };
   if (walletValue(have) < price) return null;

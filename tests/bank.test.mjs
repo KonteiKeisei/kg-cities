@@ -73,12 +73,13 @@ test("an account opens free, takes deposits and withdrawals, and refuses an over
   assert.equal(accountOf({}), null);
 });
 
-test("cash moves between the wallet and the account at the dollar rate, big sums at once", () => {
-  const wallet = { pp: 10000, gp: 3, sp: 0, ep: 0, cp: 7 }; // $10,000.307 at 1000 copper a dollar
+test("cash moves between the wallet and the account, big sums at once", () => {
+  const wallet = { pp: 10000, gp: 3, sp: 0, ep: 0, cp: 7 }; // $10,000.82: three quarters and seven pennies
   const t = Date.now();
   const after = takeFromWallet(wallet, 10000, 1000);
   assert.ok(Date.now() - t < 50, "a $10,000 deposit is quick");
-  assert.equal(walletValue(after), 307);
+  assert.equal(walletValue(after), 820);
+  assert.deepEqual(putInWallet({ gp: 1 }, 0.66), { pp: 0, gp: 3, ep: 1, sp: 1, cp: 1 }, "a quarter and 66 cents");
   assert.equal(takeFromWallet(wallet, 20000, 1000), null);
   assert.equal(walletDollars(putInWallet({}, 40, 100), 100), 40);
 });

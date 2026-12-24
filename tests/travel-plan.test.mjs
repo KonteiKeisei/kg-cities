@@ -78,10 +78,13 @@ test("durations and points along a route", () => {
 });
 
 test("paying in coins takes change", () => {
-  assert.equal(walletValue({ pp: 1, gp: 2 }), 1200);
+  assert.equal(walletValue({ pp: 1, gp: 1, ep: 1, sp: 1, cp: 1 }), 1410, "a dollar, a quarter, a dime, a nickel and a penny");
   const r = pay({ pp: 3 }, 2410);
   assert.equal(walletValue(r.after), 590);
+  assert.deepEqual(r.change, { pp: 0, gp: 2, ep: 0, sp: 1, cp: 4 }, "59 cents back");
   assert.equal(pay({ gp: 1 }, 500), null);
+  assert.equal(walletValue(pay({ gp: 1 }, 250).after), 0, "a quarter for the payphone");
+  assert.equal(walletValue(pay({ pp: 1 }, 333.3).after), 670, "to the penny");
   assert.equal(formatMoney(2410), "$2.41");
   assert.equal(formatMoney(2410, 100), "$24.10");
 });

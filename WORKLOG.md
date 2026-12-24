@@ -3,6 +3,24 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 08:58 | Claude | done
+Task: Commit, push and release 0.18.12 (the user asked).
+Files: WORKLOG.md, git and GitHub only
+Result: One commit with everything in the 0.18.12 zip since 0.18.10 (0.18.11 was never released), released as v0.18.12 with KG Transit v4.11.0.
+Left: Not run in Foundry. Not committed: tools/console/, tools/mockups/comms-icons.html, tools/mockups/device-tab.html, .claude/, unsleeping-pagers/. The live server still needs the update.
+
+## 2026-12-24 08:54 | Claude | done
+Task: With KG Cities, sheet coins are US money: pp $1, gp $0.25, ep $0.10, sp $0.05, cp $0.01 (KG Cities, KG Transit and KG Refuge together).
+Files: scripts/money.mjs, scripts/travel.mjs, scripts/currency-expressions.mjs (comment), tests/, README.md, CHANGELOG.md, module.json, dist/
+Result: Built dist/kg-cities-0.18.12.zip. 175/175 tests pass. dollarRate setting removed, a dollar is 1000 in money.mjs. Must match the US table in KG Transit's fare.mjs.
+Left: Not run in Foundry, installed, committed, pushed or released. Also still uncommitted: 0.18.11's comms changes. Release together with KG Transit 4.11.0.
+
+## 2026-12-24 08:50 | Claude | done
+Task: Build 0.18.11: comms badges drawn above the group's portraits and ring.
+Files: scripts/comms.mjs, scripts/ui-party.mjs, tests/comms.test.mjs, CHANGELOG.md, module.json, dist/, installed kg-cities
+Result: Built dist/kg-cities-0.18.11.zip and installed it locally. 175/175 tests pass.
+Left: Not checked on screen (local Foundry was closed). Not committed, pushed or released.
+
 ## 2026-12-24 07:41 | Claude | done
 Task: Commit, push and release 0.18.10 (the user asked).
 Files: WORKLOG.md, git and GitHub only
