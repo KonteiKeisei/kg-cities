@@ -42,7 +42,7 @@ export function shareText(job) {
 }
 export function billsTable(bills, job) {
   return `<table class="kf-table"><thead><tr><th>Bill</th><th class="kf-num">Full amount</th><th class="kf-num">Each paycheck</th></tr></thead><tbody>${bills.map((b) => `<tr><td>${esc(b.label)}</td><td class="kf-num">${dollars(b.full)} a ${b.per}</td><td class="kf-num">${dollars(b.amount)}</td></tr>`).join("")}
-    <tr class="kf-sum"><td colspan="2">Total</td><td class="kf-num">${dollars(bills.reduce((s, b) => s + b.amount, 0))}</td></tr></tbody></table><p class="kf-dim">${shareText(job)}</p>`;
+    <tr class="kf-sum"><td colspan="2">Total</td><td class="kf-num">${dollars(bills.reduce((s, b) => s + b.amount, 0))}</td></tr></tbody></table>${bills.some((b) => b.per === "month") ? `<p class="kf-dim">${shareText(job)}</p>` : ""}`;
 }
 /** A job's stories for the paycheck under way, a week to a line. gm: may take one back. */
 export function storiesHtml(job, { gm = false } = {}) {
@@ -76,11 +76,10 @@ export function financesHtml(actor, { rate = 1000, open = null } = {}) {
   const payer = jobs.find((j) => paysBills(actor, j)), bills = payer ? billsOf(actor, payer) : [];
   const billsPart = !payer ? none(`No job, so no ${owed > 0 ? "new " : ""}bills are due.`) : bills.length ? billsTable(bills, payer) : none("No bills.");
   const past = stubs.slice(1);
-  return `${overdue}
-    ${list.length ? `<div class="kf-cols">${section("Next payday", card(paydays))}${adds ? section("How it adds up", card(adds)) : ""}</div>` : section("Next payday", none("You have no job."))}
-    ${stories ? section("Stories for this paycheck", stories) : ""}
-    <div class="kf-cols">${section("Bills", billsPart)}${last ? section("Last pay stub", `${stubHtml(last)}<div class="kf-status"><span>${paid(last)}</span>${cashBtn(last)}</div>`) : ""}</div>
-    ${past.length ? section("Pay history", `<table class="kf-table"><thead><tr><th>Date</th><th>From</th><th class="kf-num kf-opt">Gross</th><th class="kf-num kf-opt">Taxes</th><th class="kf-num kf-opt">Bills</th><th class="kf-num">Take-home</th></tr></thead><tbody>${past.map((s) => `<tr><td><button type="button" class="kf-link" data-fin="open" data-id="${esc(s.id)}" aria-expanded="${open === s.id}">${esc(dateLabel(s.time, { short: true }))}</button></td><td>${esc(s.employer || s.title)}</td><td class="kf-num kf-opt">${dollars(s.gross)}</td><td class="kf-num kf-opt">${dollars(s.withheld)}</td><td class="kf-num kf-opt">${dollars(-(s.billed ?? 0))}</td><td class="kf-num"><b>${dollars(takeOf(s))}</b>${cashBtn(s)}</td></tr>${open === s.id ? `<tr class="kf-open"><td colspan="6">${stubHtml(s)}</td></tr>` : ""}`).join("")}</tbody></table>`) : ""}`;
+  // Three stacks, laid out by the panel's width: pay, the last stub, then stories, bills and history.
+  return `<div class="kf-grid"><div class="kf-pays">${overdue}${section("Next payday", list.length ? card(paydays) : none("You have no job."))}${adds ? section("How it adds up", card(adds)) : ""}</div>
+    ${last ? `<div class="kf-last">${section("Last pay stub", `${stubHtml(last)}<div class="kf-status"><span>${paid(last)}</span>${cashBtn(last)}</div>`)}</div>` : ""}
+    <div class="kf-rest">${stories ? section("Stories for this paycheck", stories) : ""}${section("Bills", billsPart)}${past.length ? section("Pay history", `<table class="kf-table"><thead><tr><th>Date</th><th>From</th><th class="kf-num kf-opt">Gross</th><th class="kf-num kf-opt">Taxes</th><th class="kf-num kf-opt">Bills</th><th class="kf-num">Take-home</th></tr></thead><tbody>${past.map((s) => `<tr><td><button type="button" class="kf-link" data-fin="open" data-id="${esc(s.id)}" aria-expanded="${open === s.id}">${esc(dateLabel(s.time, { short: true }))}</button></td><td>${esc(s.employer || s.title)}</td><td class="kf-num kf-opt">${dollars(s.gross)}</td><td class="kf-num kf-opt">${dollars(s.withheld)}</td><td class="kf-num kf-opt">${dollars(-(s.billed ?? 0))}</td><td class="kf-num"><b>${dollars(takeOf(s))}</b>${cashBtn(s)}</td></tr>${open === s.id ? `<tr class="kf-open"><td colspan="6">${stubHtml(s)}</td></tr>` : ""}`).join("")}</tbody></table>`) : ""}</div></div>`;
 }
 
 /** Does this user get a Finances tab for the actor? */

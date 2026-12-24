@@ -3,6 +3,12 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 00:20 | Claude | done
+Task: Fix the unstyled Finances tab on the live sheet, cap the pay stub's width, and test in the local V14 world (unsleeping-city-boston).
+Files: styles/cities.css, scripts/payroll.mjs, scripts/ui-finances.mjs, tools/release.mjs, module.json, CHANGELOG.md, README.md, tests/, dist/, and the local install's kg-cities folder
+Result: The stylesheet ships as styles/cities-<version>.css, so a cached one cannot be reused after an update. Finances fits the sheet width (three, two or one column); pay stubs keep a maximum width. Paydays post one chat card for everyone paid; players see only their own characters on it (hidden when drawn, the message data still holds every stub). 148 tests pass. Checked in the local V14 world with Tidy: payday, cashing, overdue bills, stories, losing a job, All players, Changelogger. Built dist/kg-cities-0.18.1.zip.
+Left: Committed as "KG Cities 0.18.1 (beta)" and released as v0.18.1. The live server still needs the update. The local worlds are copies of live ones: LiveKit was uninstalled locally because it joined the live LiveKit room.
+
 ## 2026-12-24 00:08 | Claude | done
 Task: Make KG Cities work with Changelogger (in 3DS:ATLAS), and set releases to Foundry V14.
 Files: scripts/main.mjs, tools/release.mjs, tools/release-notes.mjs (new), tests/release-notes.test.mjs (new), README.md, CHANGELOG.md, module.json, dist/

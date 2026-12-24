@@ -784,6 +784,14 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kgc-payroll .pr-stubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .kgc-payroll .pr-mine + .pr-mine { margin-top: 16px; border-top: 1px solid var(--kgc-line); padding-top: 12px; }
 
+/* The payday card in the chat: a line a character, opening to their pay stubs. */
+.kgc-pay-who { border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.kgc-pay-who:last-child { border-bottom: 0; }
+.kgc-pay-who summary { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; cursor: pointer; list-style: none; }
+.kgc-pay-who summary::before { content: "\25B8"; flex: none; }
+.kgc-pay-who[open] summary::before { content: "\25BE"; }
+.kgc-pay-who summary span { flex: 1; min-width: 0; }
+.kgc-pay-who summary b { font-variant-numeric: tabular-nums; }
 /* A pay stub: in the chat and in the windows. */
 .kgc-stub { font-family: "Courier New", monospace; font-size: 12px; background: #f3f1e7; color: #2b2a24; border: 1px solid #c9c4ad; border-radius: 4px; padding: 8px 10px; margin: 4px 0; }
 .kgc-stub header { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #a9a38a; padding-bottom: 4px; margin-bottom: 4px; }
@@ -813,11 +821,22 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kgc-payroll { --kf-accent: #2a3142; color-scheme: dark; }
 .kgc-finances.kgc-finances { width: 100%; }
 .kgc-finances, .kgc-finances * { box-sizing: border-box; }
-.kgc-finances section { margin: 0 0 16px; min-width: 0; }
+.kgc-finances section { margin-block: 0 16px; min-width: 0; }
 .kgc-finances .kf-title.kf-title { margin: 0 0 6px; padding: 0; border: 0; font: 400 20px/1.15 var(--t5e-font-family-title, inherit); letter-spacing: 0; text-transform: none; color: inherit; }
 .kf-card { background: var(--kf-fill); border: 1px solid var(--kf-line); border-radius: 4px; padding: 10px 12px; }
-.kf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
-@container finances (max-width: 520px) { .kf-cols { grid-template-columns: minmax(0, 1fr); } .kgc-finances .kf-opt.kf-opt { display: none; } }
+.kf-grid { display: grid; gap: 0 20px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.kf-grid > div { min-width: 0; }
+@container finances (min-width: 600px) {
+  .kf-grid:has(.kf-last) { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+  .kf-grid:has(.kf-last) .kf-rest { grid-column: 1 / -1; }
+}
+@container finances (min-width: 900px) { .kf-grid:not(:has(.kf-last)) { grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); } }
+@container finances (min-width: 1200px) {
+  .kf-grid:has(.kf-last) { grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr) 380px; }
+  .kf-grid:has(.kf-last) .kf-rest { grid-column: 2; grid-row: 1; }
+  .kf-last { grid-column: 3; grid-row: 1; }
+}
+@container finances (max-width: 520px) { .kgc-finances .kf-opt.kf-opt { display: none; } }
 .kf-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .kf-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kf-row:not(.kf-total):not(.kf-bad) b { font-weight: 500; }
@@ -849,7 +868,8 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kf-table .kf-btn.kf-btn { margin-left: 8px; padding: 2px 8px; }
 .kgc-finances .kf-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .kgc-finances .kgc-stub { margin: 0; }
-.kgc-finances .kf-open .kgc-stub { max-width: 380px; margin: 6px auto; }
+.kgc-finances .kf-open .kgc-stub { margin: 6px auto; }
+.kgc-stub, .kgc-finances .kgc-stub + .kf-status { max-width: 380px; }
 .kf-table .kgc-stub.kgc-stub td { padding: 1px 0; }
 .kf-table .kgc-stub.kgc-stub td:last-child { text-align: right; }
 /* Dropdown lists: the browser draws an open list itself; told the menus are dark, it draws them

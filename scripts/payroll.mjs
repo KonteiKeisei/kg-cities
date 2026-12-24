@@ -124,6 +124,13 @@ export class Payroll {
       const day = Math.floor(game.time.worldTime / DAY);
       if (day !== this.day) { this.day = day; this.deps.onChange?.(); }
     });
+    // The payday card: a player sees their own characters on it, and no one else's pay.
+    Hooks.on("renderChatMessageHTML", (message, html) => {
+      if (!message.flags?.[ID]?.payday) return;
+      if (!game.user.isGM) for (const el of html.querySelectorAll(".kgc-pay-who")) if (!game.actors.get(el.dataset.actor)?.isOwner) el.remove();
+      const left = html.querySelectorAll(".kgc-pay-who");
+      if (left.length === 1) left[0].open = true;
+    });
     // The windows follow a character's jobs, stubs, checks and wallet.
     const changed = (doc) => { if (doc?.flags?.[ID]?.check || doc?.documentName === "Actor") this.deps.onChange?.(); };
     Hooks.on("updateActor", (actor, changes) => { if (foundry.utils.hasProperty(changes, `flags.${ID}.payroll`) || foundry.utils.hasProperty(changes, "system.currency")) this.deps.onChange?.(); });
@@ -139,14 +146,19 @@ export class Payroll {
     if (!isPrimaryGM()) return;
     if (this.running) { this.again = true; return this.running; }
     this.running = (async () => {
-      do {
-        this.again = false;
-        const now = game.time.worldTime;
-        for (const actor of payrollActors()) {
-          const jobs = jobsOf(actor);
-          if (jobs.some((j) => dueTimes(j, now).times.length)) await this.#pay(actor, jobs, (j) => dueTimes(j, now));
-        }
-      } while (this.again);
+      const paid = [];
+      try {
+        do {
+          this.again = false;
+          const now = game.time.worldTime;
+          for (const actor of payrollActors()) {
+            const jobs = jobsOf(actor);
+            if (jobs.some((j) => dueTimes(j, now).times.length)) paid.push(await this.#pay(actor, jobs, (j) => dueTimes(j, now)));
+          }
+        } while (this.again);
+      } finally {
+        await this.#tell(paid.filter((p) => p.stubs.length));
+      }
     })().catch((err) => console.error(`${ID} | payroll`, err)).finally(() => { this.running = null; });
     return this.running;
   }
@@ -157,7 +169,8 @@ export class Payroll {
     const jobs = jobsOf(actor);
     const job = jobs.find((j) => j.id === jobId);
     if (!job) return;
-    await this.#pay(actor, jobs, (j) => (j.id === jobId ? { times: [game.time.worldTime], next: j.next, manual: true } : { times: [], next: j.next }));
+    const paid = await this.#pay(actor, jobs, (j) => (j.id === jobId ? { times: [game.time.worldTime], next: j.next, manual: true } : { times: [], next: j.next }));
+    if (paid.stubs.length) await this.#tell([paid]);
   }
 
   /**
@@ -193,8 +206,7 @@ export class Payroll {
     if (wallet > 0 && cur) update["system.currency"] = { ...cur, ...addCopper(cur, Math.round(wallet * this.rate)) };
     await actor.update(update);
     if (checks.length) await actor.createEmbeddedDocuments("Item", checks);
-    if (stubs.length) await this.#tell(actor, stubs, { wallet, noWallet: wallet > 0 && !cur });
-    return stubs;
+    return { actor, stubs, wallet, noWallet: wallet > 0 && !cur };
   }
 
   /** The users who hear of a character's money: its owners and the GMs. */
@@ -280,11 +292,18 @@ export class Payroll {
     };
   }
 
-  /** The pay stubs in the chat, for the character's owners and the GMs. */
-  async #tell(actor, stubs, { wallet, noWallet }) {
-    const content = `<div class="kgc-stub-msg">${stubs.map((s) => stubHtml(s)).join("")}
-      ${wallet > 0 ? `<p class="kgc-stub-note"><i class="fa-solid fa-wallet"></i> ${dollars(wallet)} ${noWallet ? "in cash (this system has no wallet: note it down)" : "into the wallet"}</p>` : ""}</div>`;
-    await ChatMessage.create({ content, whisper: this.#whisper(actor), speaker: { alias: `Payday: ${actor.name}` }, flags: { [ID]: { payday: true } } });
+  /**
+   * One card for everyone paid: a line a character, opening to their pay stubs. A later payday on the
+   * same game day joins the card while it is still near the end of the chat.
+   */
+  async #tell(paid) {
+    if (!paid.length) return;
+    const html = paid.map(({ actor, stubs, wallet, noWallet }) => `<details class="kgc-pay-who" data-actor="${esc(actor.id)}"><summary><span>${esc(actor.name)}</span><b>${dollars(stubs.reduce((s, x) => s + takeOf(x) + (x.cashTotal ?? 0), 0))}</b></summary>${stubs.map((s) => stubHtml(s)).join("")}
+      ${wallet > 0 ? `<p class="kgc-stub-note"><i class="fa-solid fa-wallet"></i> ${dollars(wallet)} ${noWallet ? "in cash (this system has no wallet: note it down)" : "into the wallet"}</p>` : ""}</details>`).join("");
+    const whisper = [...new Set(paid.flatMap(({ actor }) => this.#whisper(actor)))], day = Math.floor(game.time.worldTime / DAY);
+    const card = game.messages?.contents?.slice(-10).findLast((m) => m.isAuthor && m.flags?.[ID]?.payday?.day === day);
+    if (card) return card.update({ content: card.content + html, whisper: [...new Set([...card.whisper, ...whisper])] });
+    await ChatMessage.create({ content: html, whisper, speaker: { alias: `Payday, ${dateLabel(game.time.worldTime)}` }, flags: { [ID]: { payday: { day } } } });
   }
 
   /* -------- Cashing checks -------- */

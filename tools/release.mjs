@@ -4,7 +4,7 @@
 // Copy dist/kg-cities-<version>/kg-cities into the live Data/modules folder (replace the old
 // folder), or upload the zip.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -29,6 +29,7 @@ const SHIP = ["module.json", "scripts", "styles", "lib", "assets/interiors", "as
 const manifestPath = join(ROOT, "module.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.version = version;
+manifest.download = `${manifest.url}/releases/download/v${version}/kg-cities-${version}.zip`;
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const base = join(ROOT, "dist", `kg-cities-${version}`);
@@ -43,6 +44,12 @@ for (const item of SHIP) {
 }
 
 writeFileSync(join(out, "release_notes.txt"), `${notes}\n`);
+
+// The stylesheet ships under a name of its own for each version. Cloudflare and browsers keep .css
+// files by their address, so an update could get the new scripts with the old styles.
+const css = `styles/cities-${version}.css`;
+renameSync(join(out, "styles/cities.css"), join(out, css));
+writeFileSync(join(out, "module.json"), `${JSON.stringify({ ...manifest, styles: manifest.styles.map((s) => (s === "styles/cities.css" ? css : s)) }, null, 2)}\n`);
 
 const size = (p) => (statSync(p).isDirectory() ? readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0) : statSync(p).size);
 const zip = join(ROOT, "dist", `kg-cities-${version}.zip`);

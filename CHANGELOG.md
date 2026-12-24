@@ -1,5 +1,12 @@
 # KG Cities changelog
 
+## 0.18.1 (beta)
+
+- **Finances tab**: fixed the tab showing with no layout after an update, when the server or browser was still using the old stylesheet. Each version's stylesheet now has its own file name.
+- The Finances tab fits the sheet: three columns when it is wide, two at a medium width, one when it is narrow. Pay stubs keep a maximum width.
+- **One chat card for payday.** Everyone paid is on the same card, a line each with their take-home; click a line for the pay stubs. Players see only their own characters.
+- The note about monthly bills only shows for characters who have monthly bills.
+
 ## 0.18.0 (beta)
 
 **Beta:** the Finances tab has been tested outside Foundry only. Please report anything odd.
