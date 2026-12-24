@@ -129,3 +129,21 @@ test("partial insertion reports failure and a retry adds only what is still miss
   assert.equal(await stockRadioShack(shop), 48);
   assert.equal(shop.items.size, 49);
 });
+
+test("stock comes from the GM's compendium when it has the item, linked for CAT", async () => {
+  world();
+  const doc = { name: "Tandy CM-5 color monitor", flags: { cat: { automation: { version: "1.0.3" } }, "kg-cities": { dollars: 250 } }, system: { quantity: 4 } };
+  game.packs = new Map([["shared-ddb.salty-custom", { getDocuments: async () => [doc] }]]);
+  game.actors.push(shopWith());
+  game.items = { fromCompendium: (d) => structuredClone(d) };
+  try {
+    const shop = await makeRadioShack(game.actors[0]);
+    assert.equal(shop.items.length, 49);
+    const monitor = shop.items.find((i) => i.name === doc.name), other = shop.items.find((i) => i.name === "Nova-34 headphones");
+    assert.deepEqual(monitor.flags.cat.automation, { source: "shared-ddb.salty-custom", version: "1.0.3" });
+    assert.equal(monitor.flags["item-piles"].item.customCategory, "Computers");
+    assert.equal(monitor.flags["kg-cities"].dollars, 250);
+    assert.equal(monitor.system.quantity, 1);
+    assert.equal(other.flags.cat, undefined);
+  } finally { delete game.packs; delete game.items; }
+});

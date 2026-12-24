@@ -55,7 +55,7 @@ export const CATALOG = [
   ]],
   ["Sound and video", [
     { name: "Realistic SCP-20 personal stereo cassette player", price: 39.95, pic: "tape", weight: 0.5, text: "A belt-clip tape player with headphones and an equalizer. Plays, does not record. Runs about a day on AA batteries." },
-    { name: "Realistic SCR-19 AM/FM cassette boombox", price: 119.95, pic: "radio", weight: 9, text: "Six speakers, loud. Plays tapes and the radio, and records from the radio or its built-in microphones. About a day on C batteries, or wall power." },
+    { name: "Realistic SCR-19 AM/FM cassette boombox", price: 119.95, pic: "radio", weight: 9, text: "Six speakers, loud. Plays tapes and the radio, and records from the radio or its built-in microphones. About a day on D batteries, or wall power." },
     { name: "Nova-34 headphones", price: 4.95, pic: "radio", weight: 0.1, text: "Lightweight stereo headphones for any player or radio." },
     { name: "Realistic audio cassettes, 3 pack", price: 3.59, pic: "tape", weight: 0.3, text: "Three C-90 tapes, 90 minutes each." },
     { name: "Supertape VHS T-120", price: 7.99, pic: "tape", weight: 0.5, text: "A videotape: 2 hours at standard speed, 6 at slow." },
@@ -113,6 +113,28 @@ export function catalogItems() {
 }
 
 /**
+ * The stock to put on the shelf. Where the GM's own compendium has an item of the same name, the shop
+ * gets that copy, linked to it for CAT, so CAT offers an update when the compendium's version goes up.
+ */
+const COMPENDIUM = "shared-ddb.salty-custom";
+async function stockItems(names) {
+  const items = catalogItems().filter((i) => !names.has(i.name));
+  const pack = items.length ? game.packs?.get(COMPENDIUM) : null;
+  if (!pack) return items;
+  const copies = new Map((await pack.getDocuments()).map((doc) => [doc.name, doc]));
+  return items.map((item) => {
+    const doc = copies.get(item.name);
+    if (!doc) return item;
+    const data = game.items.fromCompendium(doc), flags = data.flags ??= {};
+    flags["item-piles"] = { ...flags["item-piles"], ...item.flags["item-piles"] };
+    flags[ID] = { ...item.flags[ID], ...flags[ID] };
+    flags.cat = { ...flags.cat, automation: { source: COMPENDIUM, version: doc.flags.cat?.automation?.version ?? "0" } };
+    if (data.system) data.system.quantity = 1;
+    return data;
+  });
+}
+
+/**
  * Make the Radio Shack: an Item Piles shop actor with the catalog, never out of stock, that buys
  * nothing back. Returns the actor. The GM's client.
  */
@@ -126,7 +148,7 @@ export async function stockRadioShack(shop) {
   if (!game.user.isGM) throw new Error("Only the GM can stock the Radio Shack.");
   const catalog = catalogItems();
   const names = new Set([...shop.items].map((i) => i.name));
-  const missing = catalog.filter((i) => !names.has(i.name));
+  const missing = await stockItems(names);
   // Foundry assigns IDs here. Item Piles' createItemPile groups incoming data by _id,
   // which collapses a catalog of ID-less items to its last entry.
   if (missing.length) await shop.createEmbeddedDocuments("Item", missing);

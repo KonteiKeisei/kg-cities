@@ -1,5 +1,12 @@
 # KG Cities changelog
 
+## 0.18.9 (beta)
+
+- **New Radio Shack stock comes from your own compendium** (Salty-Custom), where it has the item, and is linked to it for CAT. When you raise an item's version there, CAT offers the update on the shop's copy and on any bought from it. Without that compendium, the built-in catalog is used as before.
+- **CAT updates keep shop sections**, such as Pain Relief or Sundries, and an opened battery pack's used cells. They also keep a device's own power settings when the compendium's copy has none.
+- The open Devices tab is never shorter than its handle, even with one device.
+- Known as battery devices: the TRC-218 walkie-talkie, FM tie-clip mike, SCP-20 cassette player, Pocketvision TV, DX-360 shortwave, SCR-19 boombox (now on D batteries) and the "D" cell searchlight.
+
 ## 0.18.8 (beta)
 
 - **Devices moved to a tab on the side of the sheet.** It replaces the Devices box in the header, so nothing sits near the ability scores. Closed, it shows how many devices the character has and a light that is on when any device is. Click it to slide the list out beside the sheet, with each device's charge and time or uses left.

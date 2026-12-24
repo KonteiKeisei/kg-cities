@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { batteryState, bindActivity, device, operate, percentOf, statusText, stock } from "../scripts/power.mjs";
-import { keepEdit, keepPower, restoreEdits } from "../scripts/power-config.mjs";
+import { keepEdit, keepOnSwap, restoreEdits } from "../scripts/power-config.mjs";
 
 const hooks = {}, warnings = [];
 globalThis.Hooks = { on: (name, fn) => { hooks[name] = fn; } };
@@ -153,7 +153,7 @@ test("CAT replacing an item keeps its power settings and loaded batteries", () =
   const whole = { recursive: false }, own = { powerProfile: { cell: "D" } }, theirs = { powerProfile: { cell: "AA" } };
   const swap = (flags, incoming, options = whole, cat = { automation: { source: "s" } }) => {
     const changes = { flags: { cat, ...(incoming && { "kg-cities": incoming }) } };
-    keepPower({ _source: { flags } }, changes, options);
+    keepOnSwap({ _source: { flags } }, changes, options);
     return changes.flags["kg-cities"];
   };
   const loaded = { ...own, powerState: { cells: [50] } };
@@ -163,4 +163,20 @@ test("CAT replacing an item keeps its power settings and loaded batteries", () =
   assert.equal(swap({}), undefined);
   assert.equal(swap({ "kg-cities": own }, undefined, {}), undefined);
   assert.equal(swap({ "kg-cities": own }, undefined, whole, {}), undefined);
+});
+
+test("CAT updates keep shop sections, and settings the compendium does not bring", () => {
+  const swap = (source, flags, uses) => {
+    const changes = { flags: { cat: { automation: { source: "s" } }, ...flags }, system: { uses } };
+    keepOnSwap({ _source: source }, changes, { recursive: false });
+    return changes;
+  };
+  const shelf = { item: { customCategory: "Pain Relief" } };
+  assert.deepEqual(swap({ flags: { "item-piles": shelf } }, {}).flags["item-piles"], shelf);
+  const radio = { radioShack: true, dollars: 9 }, profile = { cell: "AA" };
+  assert.deepEqual(swap({ flags: { "kg-cities": { ...radio, powerProfile: profile } } }, { "kg-cities": { radioShack: true, dollars: 12 } }).flags["kg-cities"],
+    { radioShack: true, dollars: 12, powerProfile: profile });
+  assert.deepEqual(swap({ flags: { "kg-cities": { powerDisabled: true } } }, { "kg-cities": { powerProfile: profile } }).flags["kg-cities"], { powerProfile: profile });
+  const pack = { flags: { "kg-cities": { batteryProfile: profile, batteryStock: { cells: [1, 1] } } }, system: { uses: { spent: 2 } } };
+  assert.equal(swap(pack, { "kg-cities": { batteryProfile: profile } }, { max: "4", spent: 0 }).system.uses.spent, 2);
 });

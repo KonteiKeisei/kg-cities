@@ -73,6 +73,7 @@ export function createSide(app, sheet) {
     element.style.top = top + "px";
     element.style.setProperty("--kgc-shift", (edge === "left" ? shift : -shift) + "px");
     element.style.setProperty("--kgc-sheet", getComputedStyle(sheet).backgroundColor);
+    panel.style.minHeight = hold.offsetHeight + "px";
     panel.style.maxHeight = height + "px";
     // Low on the sheet, the panel grows upward so it stays level with the sheet.
     panel.style.marginTop = Math.min(0, height - top - panel.offsetHeight) + "px";

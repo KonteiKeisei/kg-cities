@@ -3,6 +3,30 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 04:18 | Claude | done
+Task: Commit, push and release 0.18.9 (the user asked).
+Files: WORKLOG.md, git and GitHub only
+Result: One commit with everything in the 0.18.9 zip since 0.18.8, released as v0.18.9.
+Left: Not committed: tools/console/, tools/mockups/device-tab.html, .claude/, unsleeping-pagers/. The live server still needs the update.
+
+## 2026-12-24 04:08 | Claude | done
+Task: Build 0.18.9: Radio Shack stock from the Salty-Custom compendium, linked for CAT; CAT updates keep shop sections and power; Devices panel as tall as its handle. Console scripts.
+Files: scripts/radioshack.mjs, scripts/device-tab.mjs, scripts/power.mjs, scripts/power-config.mjs, tests/power.test.mjs, tests/radioshack.test.mjs, CHANGELOG.md, module.json, tools/console/, dist/, installed kg-cities
+Result: Built dist/kg-cities-0.18.9.zip and installed it locally. 168/168 tests pass. tools/console/shop-link.js (new) gives pharmacy and Radio Shack items a CAT source and a low version. compendium-fix.js now raises the version of every item it changes. CAT's mass apply checked locally on a temporary shop.
+Left: Not committed, pushed or released. The user runs both scripts on the live server.
+
+## 2026-12-24 04:05 | Claude | done
+Task: More corrections in the shared-ddb.salty-custom script (the user asked).
+Files: tools/console/compendium-fix.js
+Result: Also sets missing CAT sources, MX-991 to 2 D cells and 20 ft bright, searchlight to 3 cells, boombox on D cells, and deletes two duplicates. Tested on all 429 exported items in a temporary compendium: 423 changed, 2 deleted.
+Left: The user runs it on the live server. scripts/radioshack.mjs still says C batteries for the boombox, and power.mjs does not know the six new devices by name. Not committed.
+
+## 2026-12-24 03:59 | Claude | done
+Task: Review the user's export of shared-ddb.salty-custom and write a correction script.
+Files: tools/console/compendium-fix.js (new; not shipped)
+Result: Fills missing CAT versions (49 in the export) and power settings for five battery devices. Preview unless APPLY is true. Tested in a temporary compendium.
+Left: The user checks the cell counts, then runs it on the live server. Not committed, nor is this entry.
+
 ## 2026-12-24 03:57 | Claude | done
 Task: Commit, push and release 0.18.8 (the user asked).
 Files: WORKLOG.md, git and GitHub only

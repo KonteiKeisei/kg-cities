@@ -134,15 +134,31 @@ export async function savePowerConfig(item, operation, current) {
 }
 
 // CAT swaps in its source's copy of the whole item when the source changes or the item is updated, and
-// drops flags it does not know. Power settings and loaded batteries stay, unless the source brings
-// settings of its own and nothing is loaded.
-export function keepPower(item, changes, options) {
+// drops flags it does not know. These stay: a shop item's Item Piles section and settings, loaded
+// batteries, and power settings, unless the source brings settings of its own and nothing is loaded.
+const SETTINGS = ["powerProfile", "batteryProfile", "powerDisabled"];
+const CHARGE = ["powerState", "batteryStock"];
+
+export function keepOnSwap(item, changes, options) {
   if (options?.recursive !== false || !changes.flags?.cat?.automation?.source) return;
-  const own = item._source?.flags?.[ID];
+  const flags = item._source?.flags ?? {};
+  if (flags["item-piles"]) changes.flags["item-piles"] = structuredClone(flags["item-piles"]);
+  const own = flags[ID];
   if (!own) return;
-  const incoming = changes.flags[ID];
+  const incoming = changes.flags[ID] ?? {};
   const loaded = own.powerState?.cells?.length || own.batteryStock?.cells?.length;
-  if (!incoming || loaded) changes.flags[ID] = { ...incoming, ...structuredClone(own) };
+  const keepSettings = loaded || !SETTINGS.some(key => incoming[key] != null);
+  const merged = { ...own, ...incoming };
+  for (const [keys, from] of [[SETTINGS, keepSettings ? own : incoming], [CHARGE, own]]) {
+    for (const key of keys) {
+      if (from[key] == null) delete merged[key];
+      else merged[key] = from[key];
+    }
+  }
+  changes.flags[ID] = structuredClone(merged);
+  // An opened pack keeps the cells already taken from it.
+  const spent = item._source.system?.uses?.spent;
+  if (own.batteryStock && spent && changes.system?.uses) changes.system.uses.spent = spent;
 }
 
 // Tidy redraws this tab from the item whenever the item changes (another module's save, for one). Edits

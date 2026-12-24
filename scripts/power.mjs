@@ -1,4 +1,4 @@
-import { keepPower, mountPowerConfig } from "./power-config.mjs";
+import { keepOnSwap, mountPowerConfig } from "./power-config.mjs";
 import { createSide, registerDeviceTab, sideOf } from "./device-tab.mjs";
 
 const ID = "kg-cities";
@@ -18,6 +18,13 @@ const deviceProfiles = {
   "Realistic PRO-31 hand-held scanner": { cell: "AA", count: 6, hours: 24 },
   "Realistic TRC-500 headset walkie-talkie": { cell: "9V", count: 1, hours: 24 },
   "Tandy 102 portable computer": { cell: "AA", count: 4, hours: 20 },
+  "Realistic TRC-218 walkie-talkie, 3 channels": { cell: "AA", count: 8, hours: 24 },
+  "Wireless FM tie-clip mike": { cell: "9V", count: 1, hours: 24 },
+  "Realistic SCP-20 personal stereo cassette player": { cell: "AA", count: 2, hours: 24 },
+  "Pocketvision color LCD TV": { cell: "AA", count: 5, hours: 3 },
+  "Realistic DX-360 shortwave receiver": { cell: "AA", count: 4, hours: 24 },
+  "Realistic SCR-19 AM/FM cassette boombox": { cell: "D", count: 6, hours: 24 },
+  "\"D\" cell searchlight": { cell: "D", count: 3, hours: 3, light: { bright: 60, dim: 100, angle: 80, color: null } },
 };
 
 const batteryProfiles = {
@@ -513,7 +520,7 @@ export function registerPower() {
     });
     registerDeviceTab();
   });
-  Hooks.on("preUpdateItem", keepPower);
+  Hooks.on("preUpdateItem", keepOnSwap);
   Hooks.once("ready", () => {
     if (!enabled()) return;
     listen();
