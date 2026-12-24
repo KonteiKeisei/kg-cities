@@ -1,11 +1,12 @@
-// The payroll's windows. The GM's Payroll: every character's jobs (add, edit, pay now, pause),
-// a job editor (how it pays, when, a payday roll, bonuses and risks), and the 1986 job guide to
-// start one from. A player's Your pay: their characters' jobs, pay stubs, and checks to cash.
+// The payroll's windows. The GM's Payroll: all players at a glance, each one's jobs (add, edit, pay
+// now, pause) and bills, a job editor (how it pays, when, a payday roll, stories, bonuses and
+// risks), and the 1986 job guide to start one from. The players' Finances window is for sheets
+// without the Finances tab (ui-finances.mjs).
 
-import { BOSTON, DAY, FOOD, GUIDE, HOUSING, MEDIAN_1986, MIN_WAGE_MA, NEIGHBORHOODS, PAY_TYPES, PRESETS, SCHEDULES, VEHICLES, computePay, describeRate, dollars, guideJob, homeBills, makeJob, weekly, weeklyTakeHome } from "./payroll-core.mjs";
-import { checksOf, dateLabel, homeOf, isPlayerCharacter, jobsOf, monthList, otherPayroll, payrollActors, playerCharacters, saveHome, saveJobs, setListed, skillChoices, stubHtml, stubsOf } from "./payroll.mjs";
+import { BOSTON, DAY, FOOD, GUIDE, HOUSING, MEDIAN_1986, MIN_WAGE_MA, NEIGHBORHOODS, PAY_TYPES, PRESETS, SCHEDULES, VEHICLES, computePay, describeRate, dollars, guideJob, makeJob, makeStories, weekly } from "./payroll-core.mjs";
+import { billsOf, checksOf, dateLabel, homeOf, isPlayerCharacter, jobsOf, monthList, nextPay, otherPayroll, payrollActors, paysBills, playerCharacters, saveHome, saveJobs, setListed, skillChoices, stubHtml, stubsOf } from "./payroll.mjs";
+import { billsTable, ledgerHtml, noPayday, storiesHtml } from "./ui-finances.mjs";
 import { walletValue } from "./money.mjs";
-import { accountOf, boxBills } from "./bank-core.mjs";
 
 const ID = "kg-cities";
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
@@ -43,8 +44,9 @@ function whenLine(job) {
 }
 
 export class PayrollUI {
-  constructor({ payroll, dollarRate }) {
+  constructor({ payroll, dollarRate, finances }) {
     this.payroll = payroll;
+    this.finances = finances;
     this.dollarRate = dollarRate;
     this.board = null;
     this.mine = null;
@@ -53,13 +55,14 @@ export class PayrollUI {
   refresh() {
     if (this.board?.rendered) this.board.redraw();
     if (this.mine?.rendered) this.mine.redraw();
+    this.finances.refresh();
   }
 
-  /** The GM's Payroll, or a player's Your pay. */
+  /** The GM's Payroll, or a player's Finances window. */
   open({ actorId = null, tab = null } = {}) {
     if (!game.user.isGM) return this.openMine();
     this.board ??= new (boardClass())({ ui: this });
-    if (actorId) this.board.actorId = actorId;
+    if (actorId) { this.board.actorId = actorId; this.board.all = false; }
     if (tab) this.board.tab = tab;
     this.board.render({ force: true });
     if (this.board.rendered) this.board.bringToFront?.();
@@ -93,6 +96,7 @@ function boardClass() {
       super();
       this.ui = ui;
       this.tab = "people";
+      this.all = true;
       this.actorId = null;
       this.draft = null;
       this.cat = "Blue collar";
@@ -135,15 +139,26 @@ function boardClass() {
       const who = (a) => {
         const jobs = jobsOf(a).filter((j) => j.active);
         const next = jobs.map((j) => j.next).filter((t) => Number.isFinite(t)).sort((x, y) => x - y)[0];
-        return `<button type="button" class="pr-who ${a === actor ? "on" : ""}" data-act="who" data-id="${a.id}"><img src="${esc(a.img)}" alt=""><span><b>${esc(a.name)}</b><small>${jobs.length ? `${jobs.length} job${jobs.length === 1 ? "" : "s"}${next ? ` · ${esc(dateLabel(next))}` : ""}` : "No job"}</small></span></button>`;
+        return `<button type="button" class="pr-who ${a === actor && !this.all ? "on" : ""}" data-act="who" data-id="${a.id}"><img src="${esc(a.img)}" alt=""><span><b>${esc(a.name)}</b><small>${jobs.length ? `${jobs.length} job${jobs.length === 1 ? "" : "s"}${next ? ` · ${esc(dateLabel(next))}` : ""}` : "No job"}</small></span></button>`;
       };
-      const side = `${pcs.map(who).join("") || `<p class="empty">No player characters yet.</p>`}
+      const side = `<button type="button" class="pr-who pr-all ${this.all ? "on" : ""}" data-act="all"><i class="fa-solid fa-users"></i><b>All players</b></button>${pcs.map(who).join("") || `<p class="empty">No player characters yet.</p>`}
         <div class="pr-others ${this.othersOpen ? "open" : ""}">
           <button type="button" class="pr-others-head" data-act="others" aria-expanded="${!!this.othersOpen}"><i class="fa-solid fa-chevron-${this.othersOpen ? "down" : "right"}"></i> Others <span class="faint">${others.length || ""}</span></button>
           ${this.othersOpen ? `${others.map(who).join("")}<div class="pr-drop"><i class="fa-solid fa-hand-pointer"></i> Drag an actor here from the Actors sidebar to put them on the payroll</div>` : ""}
         </div>`;
-      const main = actor ? (this.draft ? this.#editor(actor) : this.#jobs(actor)) : `<p class="empty">Nobody on the payroll yet. Player characters show here; drag anyone else in.</p>`;
+      const main = this.all && actor ? this.#all([...pcs, ...others]) : actor ? (this.draft ? this.#editor(actor) : this.#jobs(actor)) : `<p class="empty">Nobody on the payroll yet. Player characters show here; drag anyone else in.</p>`;
       return `<div class="pr-split"><aside class="pr-side pr-scroll">${side}</aside><section class="pr-main pr-scroll">${main}</section></div>`;
+    }
+
+    /** Everyone on the payroll in one table: job, payday, bills, take-home, overdue. */
+    #all(actors) {
+      const rows = actors.map((a) => {
+        const jobs = jobsOf(a), { owed } = homeOf(a), cell = (f) => jobs.map((j) => `<div>${f(j, noPayday(j))}</div>`).join("");
+        const pay = new Map(jobs.map((j) => [j.id, nextPay(a, j)]));
+        return `<tr><td><button type="button" class="pr-link" data-act="who" data-id="${a.id}">${esc(a.name)}</button></td><td>${cell((j) => esc(j.title)) || "No job"}</td><td>${cell((j, why) => (why ? esc(why) : esc(dateLabel(j.next, { short: true }))))}</td>
+          <td class="r">${cell((j) => dollars(pay.get(j.id).billed))}</td><td class="r">${cell((j) => `${j.roll ? "About " : ""}${dollars(pay.get(j.id).take)}`)}</td><td class="r">${owed > 0 ? `<b class="kf-bad">${dollars(owed)}</b>` : "None"}</td></tr>`;
+      }).join("");
+      return `<div class="pr-head"><h3>All players</h3></div><table class="sb-table pr-all-table"><thead><tr><th>Character</th><th>Job</th><th>Payday</th><th class="r">Bills</th><th class="r">Take-home</th><th class="r">Overdue</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     /** An actor dragged from the sidebar (or a token's) goes on the payroll, under Others. */
@@ -156,6 +171,7 @@ function boardClass() {
       if (!actor) return;
       if (!isPlayerCharacter(actor)) { await setListed(actor, true); this.othersOpen = true; }
       this.actorId = actor.id;
+      this.all = false;
       this.draft = null;
       this.tab = "people";
       this.redraw();
@@ -165,33 +181,38 @@ function boardClass() {
       const jobs = jobsOf(actor), stubs = stubsOf(actor).slice(0, 4), checks = checksOf(actor);
       const wallet = this.ui.wallet(actor);
       const cards = jobs.map((j) => {
-        const p = computePay(j, { chance: () => false });
+        const p = nextPay(actor, j);
         return `<article class="pr-job ${j.active ? "" : "off"}">
-          <header><div><b>${esc(j.title)}</b>${j.employer ? `<small>${esc(j.employer)}</small>` : ""}</div><span class="pr-amt">${dollars(p.gross)}<small>a payday, before rolls</small></span></header>
+          <header><div><b>${esc(j.title)}</b>${j.employer ? `<small>${esc(j.employer)}</small>` : ""}</div><span class="pr-amt">${dollars(p.take)}<small>take-home${j.roll ? ", before the roll" : ""}</small></span></header>
           <div class="pr-meta">${esc(describeRate(j))} · ${esc(whenLine(j))}</div>
-          <div class="pr-tags"><span class="badge">${j.paid === "check" ? "Paper check" : "Cash"}</span><span class="badge ${j.books ? "" : "gold"}">${j.books ? "On the books" : "Off the books"}</span>${j.roll ? `<span class="badge gm"><i class="fa-solid fa-dice"></i> ${esc(j.roll.label || j.roll.formula)}</span>` : ""}${j.bonuses.map((b) => `<span class="badge">${esc(b.label)}</span>`).join("")}</div>
+          <div class="pr-tags"><span class="badge">${j.paid === "check" ? "Paper check" : "Cash"}</span><span class="badge ${j.books ? "" : "gold"}">${j.books ? "On the books" : "Off the books"}</span>${j.stories ? `<span class="badge gm">Pays for stories</span>` : ""}${j.roll ? `<span class="badge gm"><i class="fa-solid fa-dice"></i> ${esc(j.roll.label || j.roll.formula)}</span>` : ""}${j.bonuses.map((b) => `<span class="badge">${esc(b.label)}</span>`).join("")}</div>
           <footer><button type="button" class="btn small" data-act="edit" data-id="${j.id}"><i class="fa-solid fa-pen"></i> Edit</button><button type="button" class="btn small primary" data-act="pay-now" data-id="${j.id}"><i class="fa-solid fa-money-bill-wave"></i> Pay now</button>
             <button type="button" class="btn small" data-act="toggle" data-id="${j.id}">${j.active ? '<i class="fa-solid fa-pause"></i> Pause' : '<i class="fa-solid fa-play"></i> Resume'}</button><span class="grow"></span><button type="button" class="btn small danger" data-act="remove" data-id="${j.id}" aria-label="Remove the job"><i class="fa-solid fa-trash"></i></button></footer></article>`;
       }).join("");
       return `<div class="pr-head"><h3>${esc(actor.name)}</h3>${wallet ? `<span class="pr-wallet"><i class="fa-solid fa-wallet"></i> ${wallet}</span>` : ""}<span class="grow"></span>
           <button type="button" class="btn" data-act="new"><i class="fa-solid fa-plus"></i> New job</button><button type="button" class="btn" data-act="tab" data-value="guide"><i class="fa-solid fa-book-open"></i> From the guide</button>
           ${isPlayerCharacter(actor) ? "" : `<button type="button" class="btn ghost" data-act="unlist" data-tooltip="Take off the payroll"><i class="fa-solid fa-user-minus"></i></button>`}</div>
+        ${this.#overdue(actor)}
         ${cards || `<p class="empty">No job. Make one, or pick one from the 1986 guide.</p>`}
+        ${jobs.map((j) => { const s = storiesHtml(j, { gm: true }); return s && `<h4>Stories for this paycheck${jobs.length > 1 ? `: ${esc(j.title)}` : ""}</h4>${s}`; }).join("")}
         ${this.#home(actor, jobs)}
         ${checks.length ? `<h4>Checks not cashed</h4><div class="pr-checks">${checks.map((i) => `<div class="pr-check"><img src="${esc(i.img)}" alt=""><span>${esc(i.flags[ID].check.from)}<small>${esc(dateLabel(i.flags[ID].check.time))}</small></span><b>${dollars(i.flags[ID].check.amount)}</b><button type="button" class="btn small" data-act="cash" data-uuid="${i.uuid}">Cash it</button></div>`).join("")}</div>` : ""}
         ${stubs.length ? `<h4>Last paydays</h4><div class="pr-stubs">${stubs.map((s) => stubHtml(s)).join("")}</div>` : ""}`;
     }
 
-    /* -------- Living costs -------- */
+    /* -------- Bills -------- */
+
+    #overdue(actor) {
+      const { owed } = homeOf(actor);
+      return owed > 0 ? `<p class="warn-line"><i class="fa-solid fa-triangle-exclamation"></i> Overdue bills: <b>${dollars(owed)}</b> <button type="button" class="btn small" data-act="forgive">Clear overdue bills</button></p>` : "";
+    }
 
     #home(actor, jobs) {
-      const h = homeOf(actor), bills = homeBills(h, { monthly: boxBills(accountOf(actor)) }), take = weeklyTakeHome(jobs);
-      const left = take - bills.perWeek;
+      const h = homeOf(actor), payer = jobs.find((j) => paysBills(actor, j)), bills = payer ? billsOf(actor, payer) : [];
       const num = (k, v, ph, step = 1) => `<input data-h="${k}" data-type="numOrNull" type="number" min="0" step="${step}" value="${v ?? ""}" placeholder="${esc(ph)}">`;
-      const list = [...bills.weekly.map((b) => [b.label, b.amount, "a week"]), ...bills.monthly.map((b) => [b.label, b.amount, "a month"])];
-      return `<h4>Living costs</h4>
+      return `<h4>Bills</h4>
         <div class="pr-home">
-          <label class="pr-check-line"><input type="checkbox" data-h="on" data-type="check" ${h.on ? "checked" : ""}> Charge these bills from the wallet ${h.on && Number.isFinite(h.next) ? `<span class="faint">(next ${esc(dateLabel(h.next))}${Number.isFinite(h.rentNext) ? `, rent ${esc(dateLabel(h.rentNext))}` : ""})</span>` : ""}</label>
+          <label class="pr-check-line"><input type="checkbox" data-h="on" data-type="check" ${h.on ? "checked" : ""}> Take bills out of each paycheck</label>
           <label class="pr-check-line"><input type="checkbox" data-h="dependant" data-type="check" ${h.dependant ? "checked" : ""}> A dependant: someone else pays the rent, the bills and the groceries</label>
           <div class="pr-form">
             ${h.dependant ? "" : `<label>Home<select data-h="housing">${opts(Object.entries(HOUSING).filter(([k]) => k !== "family").map(([k, v]) => [k, v.label]), h.housing)}</select></label>`}
@@ -204,10 +225,10 @@ function boardClass() {
           </div>
           ${h.extras.length ? `<table class="sb-table pr-bonus"><tbody>${h.extras.map((x, i) => `<tr><td><input data-h="extras.${i}.label" value="${esc(x.label)}"></td><td><input data-h="extras.${i}.amount" data-type="num" type="number" min="0" step="1" value="${x.amount}"></td><td><select data-h="extras.${i}.monthly" data-type="bool">${opts([["true", "a month"], ["false", "a week"]], String(x.monthly))}</select></td><td class="acts"><button type="button" class="btn small danger" data-act="extra-remove" data-i="${i}" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button></td></tr>`).join("")}</tbody></table>` : ""}
           <button type="button" class="btn small" data-act="extra-add"><i class="fa-solid fa-plus"></i> Add a bill (a loan, child support, a bookie)</button>
-          <table class="pr-budget">${list.map(([l, a, per]) => `<tr><td>${esc(l)}</td><td>${dollars(a)} ${per}</td></tr>`).join("")}</table>
-          <div class="pr-sum"><div><small>Takes home a week</small><b>${dollars(take)}</b></div><div><small>Bills a week</small><b>${dollars(bills.perWeek)}</b></div><div class="${left < 0 ? "neg" : ""}"><small>Left over a week</small><b>${dollars(left)}</b></div></div>
-          ${h.owed > 0 ? `<p class="warn-line"><i class="fa-solid fa-triangle-exclamation"></i> Behind on the bills: <b>${dollars(h.owed)}</b> owed, paid first next time. <button type="button" class="btn small" data-act="forgive">Forgive it</button></p>` : ""}
-          <p class="hint">Rents, insurance and mortgages are estimates for 1986; gas at about 85¢ a gallon; groceries by the USDA's food plans. Change any of them. Cash on the side is not counted in what they take home.</p>
+          ${jobs.length > 1 ? `<label>Paid by<select data-h="job">${opts([["", "The first job that pays"], ...jobs.map((j) => [j.id, j.title])], h.job ?? "")}</select></label>` : ""}
+          <p class="hint">Rents, insurance and mortgages are estimates for 1986; gas at about 85¢ a gallon; groceries by the USDA's food plans. Change any of them.</p>
+          ${!payer ? `<p class="empty">No job, so no ${h.owed > 0 ? "new " : ""}bills are due.</p>` : `${bills.length ? billsTable(bills, payer) : ""}
+          <div class="kf-card"><b>Next paycheck: ${esc(payer.title)}</b>${ledgerHtml(nextPay(actor, payer), payer.roll ? "Take-home, before the roll" : "Take-home")}</div>`}
         </div>`;
     }
 
@@ -219,7 +240,6 @@ function boardClass() {
       else if (type === "numOrNull") v = v === "" ? null : Math.max(0, Number(v) || 0);
       foundry.utils.setProperty(h, el.dataset.h, v);
       await saveHome(actor, h);
-      if (el.dataset.h === "on" && v) this.payroll.runDue();
     }
 
     /* -------- The job editor -------- */
@@ -258,6 +278,17 @@ function boardClass() {
           </tbody></table><button type="button" class="btn small" data-act="band-add"><i class="fa-solid fa-plus"></i> Add a result</button>
           <p class="hint">The first result the roll does not pass. 100% is the usual pay, 50% half, 0% nothing.</p>` : ""}
 
+        <h4>Stories</h4>
+        <label class="pr-check-line"><input type="checkbox" data-act-check="stories" ${d.stories ? "checked" : ""}> Pays for stories: a week with a story pays the story, not that week's base pay</label>
+        ${d.stories ? `<div class="pr-form">
+            <label>Word count: d20 plus<select data-f="stories.wordSkill">${opts(skillChoices(), d.stories.wordSkill)}</select></label>
+            <label>Pay a word: d20 plus<select data-f="stories.paySkill">${opts(skillChoices(), d.stories.paySkill)}</select></label>
+          </div>
+          <table class="sb-table"><thead><tr><th>Roll up to</th><th>Words</th><th>Cents a word</th><th></th></tr></thead><tbody>
+            ${d.stories.bands.map((b, i) => `<tr><td><input data-f="stories.bands.${i}.upTo" data-type="num" type="number" step="1" value="${b.upTo}"></td><td><input data-f="stories.bands.${i}.words" data-type="num" type="number" min="0" step="50" value="${b.words}"></td><td><input data-f="stories.bands.${i}.rate" data-type="pct" type="number" min="0" step="1" value="${Math.round(b.rate * 100)}"></td><td class="acts">${d.stories.bands.length > 1 ? `<button type="button" class="btn small danger" data-act="story-band-remove" data-i="${i}" aria-label="Remove"><i class="fa-solid fa-xmark"></i></button>` : ""}</td></tr>`).join("")}
+          </tbody></table><button type="button" class="btn small" data-act="story-band-add"><i class="fa-solid fa-plus"></i> Add a result</button>
+          <p class="hint">Each roll takes the first line it does not pass. One story a week.</p>` : ""}
+
         <h4>Bonuses and risks</h4>
         ${d.bonuses.length ? `<table class="sb-table pr-bonus"><thead><tr><th>What</th><th>Amount</th><th>When</th><th>Cash on the side</th><th></th></tr></thead><tbody>
           ${d.bonuses.map((b, i) => `<tr><td><input data-f="bonuses.${i}.label" value="${esc(b.label)}"></td>
@@ -268,7 +299,7 @@ function boardClass() {
         <button type="button" class="btn small" data-act="bonus-add"><i class="fa-solid fa-plus"></i> Add a bonus or risk</button>
         <p class="hint">A minus amount takes pay away (a fine; -100% is stiffed). Cash on the side is untaxed and goes to the wallet, whatever the job pays with.</p>
         <label class="wide">Note (only you)<input data-f="note" value="${esc(d.note)}"></label>
-        <div class="pr-sum"><div><small>A week</small><b data-out="week"></b></div><div><small>A payday, before rolls</small><b data-out="check"></b></div><div><small>A year</small><b data-out="year"></b></div></div>`;
+        <div class="pr-sum"><div><small>A week</small><b data-out="week"></b></div><div><small>A payday, after taxes</small><b data-out="check"></b></div><div><small>A year</small><b data-out="year"></b></div></div>`;
     }
 
     /** The editor's totals, as the draft is typed. */
@@ -278,7 +309,7 @@ function boardClass() {
       const job = makeJob(d), p = computePay(job, { chance: () => false });
       const set = (k, v) => { const el = root.querySelector(`[data-out="${k}"]`); if (el) el.textContent = v; };
       set("week", dollars(weekly(job)));
-      set("check", `${dollars(p.net)}${job.books ? " net" : ""}`);
+      set("check", dollars(p.net));
       set("year", dollars(weekly(job) * 52));
       set("first", Number.isFinite(d._inDays) ? dateLabel(game.time.worldTime + d._inDays * DAY) : "");
     }
@@ -307,6 +338,7 @@ function boardClass() {
       if (el.dataset.actCheck && this.draft) {
         if (el.dataset.actCheck === "season") this.draft.season = el.checked ? { from: 9, to: 3 } : null;
         if (el.dataset.actCheck === "roll") this.draft.roll = el.checked ? { formula: "2d6", skill: "", label: "", bands: [{ upTo: 4, factor: 0.5, text: "A bad week" }, { upTo: 10, factor: 1, text: "A normal week" }, { upTo: 12, factor: 1.25, text: "A good week" }] } : null;
+        if (el.dataset.actCheck === "stories") this.draft.stories = el.checked ? makeStories() : null;
         return this.redraw();
       }
       if (el.matches('[data-keep="boston"]')) { this.boston = el.checked; return this.redraw(); }
@@ -319,6 +351,7 @@ function boardClass() {
       this.draft._inDays = Number.isFinite(job.next) && !isNew ? Math.max(0, Math.ceil((job.next - now) / DAY)) : (this.draft.every || 7);
       this.draft._startDays = this.draft._inDays;
       this.tab = "people";
+      this.all = false;
       this.redraw();
     }
 
@@ -330,7 +363,8 @@ function boardClass() {
       if (!(job.every > 0)) job.next = null;
       const jobs = jobsOf(actor);
       const i = jobs.findIndex((j) => j.id === job.id);
-      if (i >= 0) jobs[i] = job; else jobs.push(job);
+      // A story the player rolled while this was open stays.
+      if (i >= 0) { job.written = jobs[i].written; jobs[i] = job; } else jobs.push(job);
       this.draft = null;
       await saveJobs(actor, jobs);
       this.redraw();
@@ -342,7 +376,7 @@ function boardClass() {
       const d = this.draft;
       if (!d) return;
       const list = foundry.utils.deepClone(game.settings.get(ID, "payTemplates") ?? []);
-      const job = makeJob({ ...d, id: null, next: null });
+      const job = makeJob({ ...d, id: null, next: null, written: [] });
       const i = list.findIndex((t) => t.title === job.title);
       if (i >= 0) list[i] = job; else list.push(job);
       await game.settings.set(ID, "payTemplates", list);
@@ -387,13 +421,20 @@ function boardClass() {
     }
 
     async #click(e) {
+      const fin = e.target.closest("[data-fin]");
+      if (fin) {
+        const week = Number(fin.dataset.week);
+        fin.disabled = true;
+        return fin.dataset.fin === "story" ? this.payroll.writeStory(this.actor, fin.dataset.job, week) : this.payroll.removeStory(this.actor, fin.dataset.job, week);
+      }
       const el = e.target.closest("[data-act]");
       if (!el) return;
       const act = el.dataset.act, actor = this.actor;
       const jobs = () => jobsOf(actor);
       switch (act) {
         case "tab": this.tab = el.dataset.value; return this.redraw();
-        case "who": this.actorId = el.dataset.id; this.draft = null; return this.redraw();
+        case "all": this.all = true; this.draft = null; return this.redraw();
+        case "who": this.all = false; this.actorId = el.dataset.id; this.draft = null; return this.redraw();
         case "others": this.othersOpen = !this.othersOpen; return this.redraw();
         case "unlist": {
           if (!(await foundry.applications.api.DialogV2.confirm({ window: { title: "Take off the payroll" }, content: `<p>Take <b>${esc(actor.name)}</b> off the payroll? Their jobs and bills stop; put them back by dragging them in again.</p>` }))) return;
@@ -410,8 +451,9 @@ function boardClass() {
         case "toggle": { const list = jobs(), j = list.find((x) => x.id === el.dataset.id); if (!j) return; j.active = !j.active; if (j.active && j.every > 0 && Number.isFinite(j.next) && j.next < game.time.worldTime) j.next = game.time.worldTime + j.every * DAY; return saveJobs(actor, list); }
         case "remove": {
           const j = jobs().find((x) => x.id === el.dataset.id);
-          if (!j || !(await foundry.applications.api.DialogV2.confirm({ window: { title: "Remove a job" }, content: `<p>Take <b>${esc(j.title)}</b> off ${esc(actor.name)}? Their pay stubs and checks stay.</p>` }))) return;
-          return saveJobs(actor, jobs().filter((x) => x.id !== j.id));
+          const over = j ? this.payroll.overdueIfRemoved(actor, j.id) : 0;
+          if (!j || !(await foundry.applications.api.DialogV2.confirm({ window: { title: "Remove a job" }, content: `<p>Take <b>${esc(j.title)}</b> off ${esc(actor.name)}? Their pay stubs and checks stay.</p>${over > 0 ? `<p>${dollars(over)} in bills since the last paycheck becomes overdue.</p>` : ""}` }))) return;
+          return this.payroll.removeJob(actor, j.id);
         }
         case "extra-add": { const h = homeOf(actor); h.extras.push({ label: "A bill", amount: 50, monthly: true }); return saveHome(actor, h); }
         case "extra-remove": { const h = homeOf(actor); h.extras.splice(Number(el.dataset.i), 1); return saveHome(actor, h); }
@@ -419,6 +461,8 @@ function boardClass() {
         case "cash": { const item = await fromUuid(el.dataset.uuid); return item && this.payroll.cash(item); }
         case "band-add": { const b = this.draft.roll.bands, last = b.at(-1); b.push({ upTo: (last?.upTo ?? 0) + 2, factor: 1, text: "" }); return this.redraw(); }
         case "band-remove": this.draft.roll.bands.splice(Number(el.dataset.i), 1); return this.redraw();
+        case "story-band-add": { const b = this.draft.stories.bands, last = b.at(-1); b.push({ upTo: (last?.upTo ?? 0) + 5, words: last?.words ?? 1000, rate: last?.rate ?? 0.3 }); return this.redraw(); }
+        case "story-band-remove": this.draft.stories.bands.splice(Number(el.dataset.i), 1); return this.redraw();
         case "bonus-add": this.draft.bonuses.push({ id: foundry.utils.randomID(), label: "Bonus", amount: 50, percent: false, when: "once", chance: 6, cash: false }); return this.redraw();
         case "bonus-remove": this.draft.bonuses.splice(Number(el.dataset.i), 1); return this.redraw();
         case "use-line": return this.#use(guideJob(GUIDE[el.dataset.cat][Number(el.dataset.i)], { boston: this.boston }));
@@ -432,43 +476,28 @@ function boardClass() {
 }
 
 /* ---------------------------------------- */
-/*  A player's Your pay                      */
+/*  A player's Finances, in a window         */
 /* ---------------------------------------- */
 
 let MineClass = null;
 function mineClass() {
   if (MineClass) return MineClass;
   const { ApplicationV2 } = foundry.applications.api;
-  MineClass = class YourPay extends ApplicationV2 {
-    static DEFAULT_OPTIONS = { id: "kgc-your-pay", tag: "div", classes: ["kgc-ui", "kgc-switchboard", "kgc-payroll"], window: { title: "Your pay", icon: "fa-solid fa-money-check-dollar", resizable: true }, position: { width: 460, height: 560 } };
+  MineClass = class FinancesWindow extends ApplicationV2 {
+    static DEFAULT_OPTIONS = { id: "kgc-finances-window", tag: "div", classes: ["kgc-ui", "kgc-switchboard", "kgc-payroll"], window: { title: "Finances", icon: "fa-solid fa-money-check-dollar", resizable: true }, position: { width: 720, height: 680 } };
     constructor({ ui }) { super(); this.ui = ui; }
-    redraw() { if (this.rendered) keep(this.element, () => this.#draw()); }
+    /** Each panel keeps itself up to date: only a change in who is listed draws the window again. */
+    redraw() { if (this.rendered && this.#who() !== this.shown) this.#draw(); }
     async _renderHTML() { return ""; }
-    _replaceHTML(html, content) {
-      if (!content.kgcBound) {
-        content.kgcBound = true;
-        content.addEventListener("click", async (e) => {
-          const el = e.target.closest('[data-act="cash"]');
-          if (!el) return;
-          el.disabled = true;
-          const item = await fromUuid(el.dataset.uuid);
-          if (item) await this.ui.payroll.cash(item);
-          this.redraw();
-        });
-      }
-      this.#draw(content);
-    }
+    _replaceHTML(html, content) { this.#draw(content); }
+    #mine() { return game.actors.filter((a) => a.type !== "group" && a.isOwner && (jobsOf(a).length || checksOf(a).length || stubsOf(a).length || homeOf(a).owed > 0)); }
+    #who() { return this.#mine().map((a) => a.id).join(); }
     #draw(content = this.element?.querySelector(".window-content")) {
       if (!content) return;
-      const mine = game.actors.filter((a) => a.type !== "group" && a.isOwner && (jobsOf(a).length || checksOf(a).length || stubsOf(a).length));
-      content.innerHTML = `<div class="pr-body pr-scroll pad">${mine.length ? mine.map((a) => {
-        const jobs = jobsOf(a).filter((j) => j.active), checks = checksOf(a), stubs = stubsOf(a).slice(0, 3), wallet = this.ui.wallet(a);
-        return `<section class="pr-mine"><div class="pr-head"><h3>${esc(a.name)}</h3><span class="grow"></span>${wallet ? `<span class="pr-wallet"><i class="fa-solid fa-wallet"></i> ${wallet}</span>` : ""}</div>
-          ${jobs.map((j) => `<div class="pr-job slim"><b>${esc(j.title)}</b>${j.employer ? ` <small>${esc(j.employer)}</small>` : ""}<div class="pr-meta">${esc(describeRate(j))} · ${esc(whenLine(j))}</div></div>`).join("") || `<p class="empty">No job.</p>`}
-          ${(() => { const h = homeOf(a); if (!h.on) return ""; const b = homeBills(h), take = weeklyTakeHome(jobsOf(a)); return `<div class="pr-sum"><div><small>Takes home a week</small><b>${dollars(take)}</b></div><div><small>Bills a week</small><b>${dollars(b.perWeek)}</b></div><div class="${take - b.perWeek < 0 ? "neg" : ""}"><small>Left over</small><b>${dollars(take - b.perWeek)}</b></div></div>${h.owed > 0 ? `<p class="warn-line"><i class="fa-solid fa-triangle-exclamation"></i> Behind on the bills: ${dollars(h.owed)} owed.</p>` : ""}`; })()}
-          ${checks.length ? `<h4>Checks to cash</h4><div class="pr-checks">${checks.map((i) => `<div class="pr-check"><img src="${esc(i.img)}" alt=""><span>${esc(i.flags[ID].check.from)}<small>${esc(dateLabel(i.flags[ID].check.time))}</small></span><b>${dollars(i.flags[ID].check.amount)}</b><button type="button" class="btn small primary" data-act="cash" data-uuid="${i.uuid}">Cash it</button></div>`).join("")}</div>` : ""}
-          ${stubs.length ? `<h4>Last paydays</h4><div class="pr-stubs">${stubs.map((s) => stubHtml(s)).join("")}</div>` : ""}</section>`;
-      }).join("") : `<p class="empty">None of your characters has a job yet.</p>`}</div>`;
+      const mine = this.#mine();
+      this.shown = this.#who();
+      content.innerHTML = `<div class="pr-body pr-scroll pad">${mine.length ? mine.map((a) => `<section class="pr-mine"><div class="pr-head"><h3>${esc(a.name)}</h3><span class="grow"></span><span class="pr-wallet"><i class="fa-solid fa-wallet"></i> ${this.ui.wallet(a)}</span></div><div class="kgc-finances" data-actor="${a.id}"></div></section>`).join("") : `<p class="empty">None of your characters has a job yet.</p>`}</div>`;
+      for (const el of content.querySelectorAll("[data-actor]")) this.ui.finances.mount(el, game.actors.get(el.dataset.actor));
     }
   };
   return MineClass;

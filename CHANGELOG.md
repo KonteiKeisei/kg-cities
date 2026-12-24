@@ -1,5 +1,16 @@
 # KG Cities changelog
 
+## 0.18.0 (beta)
+
+**Beta:** the Finances tab has been tested outside Foundry only. Please report anything odd.
+
+- **Finances tab** on the Tidy 5e character sheet: the next payday and take-home, how it adds up, bills, the last pay stub, and pay history. It takes the place of the players' **Your pay** button. Without Tidy, the button stays and opens Finances in a window.
+- **Bills come out of each paycheck**, the way taxes do, and no longer out of the wallet on days of their own. Weekly pay covers a quarter of each monthly bill, biweekly half. With no job, no bills are due. A safe deposit box's rent is one of the bills.
+- **Overdue bills**: what a paycheck is too small to cover, or the bills since the last paycheck when a job is lost. The player pays them from the wallet in Finances. Anything owed before this version is kept as overdue.
+- **Stories**: a job can pay for a story a week, with a roll for the word count and a roll for the pay a word. A story takes the place of that week's base pay. The job guide has a **Staff reporter** set up for it.
+- **Payroll opens on All players**: everyone's job, payday, bills, take-home and overdue bills in one table.
+- Payroll's checkboxes no longer sit on top of their labels.
+
 ## 0.17.17 (beta)
 
 **Beta:** the Peddler support is still being tested, and this version has not been tried in a live world with Peddler yet. Please report anything odd.

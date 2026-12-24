@@ -3,6 +3,24 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-23 23:57 | Claude | done
+Task: Build the Finances sheet tab for Tidy, bills out of each paycheck, overdue bills, story rolls, and the GM's All players panel.
+Files: scripts/payroll-core.mjs, payroll.mjs, ui-payroll.mjs, ui-finances.mjs (new), bank-core.mjs, bank.mjs, ui-bank.mjs, main.mjs, styles/cities.css, tests/payroll-core, bank-bills and bank tests, tools/payroll-harness.html, README.md, CHANGELOG.md, module.json, dist/
+Result: Players get a Finances tab on Tidy (a window without it). Bills come out of one job's paychecks; what is not covered is overdue and paid from the wallet. Stories replace a week's base pay. Payroll opens on All players. 146 tests pass; checked in tools/payroll-harness.html. Built dist/kg-cities-0.18.0.zip. Committed as "KG Cities 0.18.0 (beta)", not pushed or released.
+Left: Untested in live Foundry with Tidy. Push and release when the user says. .claude/ and unsleeping-pagers/ are untracked and were left out.
+
+## 2026-12-23 23:53 | Claude | done
+Task: Finances tab mockup, second pass: bills come out of each paycheck, story rolls replace base pay, GM side added.
+Files: tools/mockups/pay-tab.html
+Result: The tab name is Finances (the user's choice). A month is four weeks for bills: weekly pay takes a quarter, biweekly half. What a paycheck cannot cover becomes overdue, paid from the wallet by the player. The GM Payroll opens on All players. Not committed.
+Left: The user approves the rules and layout. Then build it in the module.
+
+## 2026-12-23 23:43 | Claude | done
+Task: Mockup of a Tidy sheet tab for pay and bills, to replace the players' Your pay button. No module code yet.
+Files: tools/mockups/pay-tab.html (new)
+Result: One page with next payday, next bills due, bills by due date, last pay stub and pay history. Figures come from payroll-core.mjs. Not committed.
+Left: The user picks the tab name and approves the layout. Then build it in the module.
+
 ## 2026-12-21 13:11 | Claude | done
 Task: Only the GM opens shops: for every connected player, each as their own character; right-click for view as a player and settings.
 Files: scripts/shops.mjs, scripts/main.mjs, scripts/ui-card.mjs, scripts/place-card.mjs, styles/cities.css, tests/shops.test.mjs, README.md, CHANGELOG.md

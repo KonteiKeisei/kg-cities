@@ -6,6 +6,11 @@
 // plus a skill, read against bands: "2 to 5: half the hours"), plus its bonuses: on the next
 // payday only, every payday, or by chance (1 in N). A bonus may be cash on the side: untaxed, to
 // the wallet, whatever the job pays with. On the books, 1986 withholding comes off.
+//
+// A character's bills come out of the paychecks of one job, as taxes do: a month is four weeks, so
+// a weekly check pays a quarter of each monthly bill and a biweekly one half. What a check cannot
+// cover is overdue, and paid from the wallet when the player says. A job may also pay for stories:
+// a week with a story pays the story, and not that week's base pay.
 
 export const PAY_TYPES = {
   hourly: { label: "Hourly", unit: "hours a week", per: "hr" },
@@ -76,6 +81,9 @@ export function makeJob(part = {}) {
       when: ["once", "every", "chance"].includes(b.when) ? b.when : "once", chance: Math.max(2, Math.round(Number(b.chance) || 6)), cash: !!b.cash
     })),
     season: part.season && Number.isInteger(part.season.from) && Number.isInteger(part.season.to) ? { from: part.season.from, to: part.season.to } : null,
+    stories: part.stories ? makeStories(part.stories) : null,
+    // The stories of the pay period under way: { week (0 is its first), words, rate, wordRoll, payRoll }.
+    written: (part.written ?? []).filter((s) => Number.isInteger(s?.week)).map((s) => ({ week: s.week, words: Math.max(0, Math.round(Number(s.words) || 0)), rate: Math.max(0, cents(s.rate)), wordRoll: Number(s.wordRoll) || 0, payRoll: Number(s.payRoll) || 0 })),
     left: part.left == null || part.left === "" ? null : Math.max(0, Math.round(Number(part.left) || 0)),
     active: part.active !== false,
     next: Number.isFinite(part.next) ? part.next : null,
@@ -83,6 +91,25 @@ export function makeJob(part = {}) {
   };
   return j;
 }
+
+/**
+ * How a job's stories are rolled: a d20 plus a skill for the word count, another for the pay a
+ * word, each read against the same lines. The usual ones come to about a reporter's week.
+ */
+export const STORY_BANDS = [{ upTo: 9, words: 600, rate: 0.15 }, { upTo: 14, words: 1000, rate: 0.3 }, { upTo: 19, words: 1500, rate: 0.45 }, { upTo: 99, words: 2000, rate: 0.6 }];
+export function makeStories(part = {}) {
+  const bands = (part.bands?.length ? part.bands : STORY_BANDS).map((b) => ({ upTo: Math.round(Number(b.upTo) || 0), words: Math.max(0, Math.round(Number(b.words) || 0)), rate: Math.max(0, cents(b.rate)) }));
+  return { wordSkill: String(part.wordSkill ?? "inv"), paySkill: String(part.paySkill ?? "per"), bands: bands.sort((a, b) => a.upTo - b.upTo) };
+}
+/** A story from its two rolls: how long it ran, and what it paid a word. */
+export function makeStory(stories, week, wordRoll, payRoll) {
+  return { week, words: pickBand(stories.bands, wordRoll).words, rate: pickBand(stories.bands, payRoll).rate, wordRoll, payRoll };
+}
+/** The weeks a pay period can hold a story in: one a week. */
+export const storyWeeks = (job) => Math.max(1, Math.floor(billWeeks(job)));
+
+/** The weeks of bills one payday pays. Monthly pay is a month of bills, which is four weeks. */
+export const billWeeks = (job) => (job.every === 30 ? 4 : weeksOf(job));
 
 /** How many weeks a year a job pays: its season's, or 52. */
 export function seasonWeeks(job) {
@@ -123,6 +150,14 @@ export function deductions(job, gross) {
   return out;
 }
 
+/** What base pay is for: "Base pay, 2 weeks", less the weeks that paid for a story instead. */
+function baseLabel(job, base) {
+  const n = storyWeeks(job), what = job.type === "allowance" ? "Allowance" : "Base pay";
+  if (base < n) return `${what}, ${base} of ${n} weeks`;
+  const w = weeksOf(job);
+  return Number.isInteger(w) ? `${what}, ${w} week${w === 1 ? "" : "s"}` : `${what}, ${job.every} days`;
+}
+
 /** "$5.00/hr × 24 hours a week", "$160,000/yr", "25¢/word × 1,200 words a week". */
 export function describeRate(job) {
   const t = PAY_TYPES[job.type];
@@ -144,18 +179,26 @@ export function inSeason(job, month) {
 }
 
 /**
- * One payday: { base, factor, band, gross, lines, taxes, withheld, cash, net, total, used }.
+ * One payday: { base, factor, band, gross, lines, taxes, withheld, net, bills, billed, overdue,
+ * take, cash, total, used }. net is after taxes; bills ([{ label, amount }]) come out of it, and
+ * leave take, never below zero; overdue is what they came to beyond it. stories: the period's.
  * roll: the payday roll's total (null when the job has none). chance(n): true one time in n
  * (Math.random by default). lines: what the check says (base, roll, bonuses); cash: bonuses paid
  * on the side; used: the ids of "once" bonuses this payday spent.
  */
-export function computePay(job, { roll = null, chance = (n) => Math.random() * n < 1 } = {}) {
-  const base = cents(weekly(job) * weeksOf(job));
+export function computePay(job, { roll = null, chance = (n) => Math.random() * n < 1, bills = [], stories = [] } = {}) {
+  const n = storyWeeks(job), wrote = job.stories ? stories.filter((s, i) => s.week >= 0 && s.week < n && stories.findIndex((x) => x.week === s.week) === i) : [];
+  const base = cents((weekly(job) * weeksOf(job) * (n - wrote.length)) / n);
   const band = job.roll && roll != null ? pickBand(job.roll.bands, roll) : null;
   const factor = band ? band.factor : 1;
-  const lines = [{ label: describeRate(job), amount: base }];
+  const lines = wrote.length < n ? [{ label: baseLabel(job, n - wrote.length), amount: base }] : [];
   let gross = cents(base * factor);
-  if (band && factor !== 1) lines.push({ label: band.text || `Roll ${roll}`, amount: cents(gross - base) });
+  if (band && factor !== 1 && base) lines.push({ label: band.text || `Roll ${roll}`, amount: cents(gross - base) });
+  for (const s of wrote) {
+    const amount = storyPay(s);
+    lines.push({ label: `Story, ${s.words.toLocaleString("en-US")} words at ${Math.round(s.rate * 100)}¢`, amount });
+    gross = cents(gross + amount);
+  }
   const cash = [], used = [], hits = [];
   for (const b of job.bonuses) {
     if (b.when === "chance" && !chance(b.chance)) continue;
@@ -170,8 +213,10 @@ export function computePay(job, { roll = null, chance = (n) => Math.random() * n
   const withheld = cents(taxes.reduce((s, t) => s + t.amount, 0));
   const net = cents(gross + withheld);
   const cashTotal = cents(Math.max(0, cash.reduce((s, c) => s + c.amount, 0)));
-  return { base, factor, band, roll, gross, lines, taxes, withheld, net, cash, cashTotal, total: cents(net + cashTotal), used, hits };
+  const billed = cents(bills.reduce((s, b) => s + b.amount, 0)), take = cents(Math.max(0, net - billed));
+  return { base, factor, band, roll, gross, lines, taxes, withheld, net, bills, billed, take, overdue: cents(Math.max(0, billed - Math.max(0, net))), cash, cashTotal, total: cents(take + cashTotal), used, hits };
 }
+export const storyPay = (s) => cents(s.words * s.rate);
 
 /**
  * The paydays due by `now` (world seconds), at most `max`: { times, next }. A job without a next
@@ -263,6 +308,8 @@ export const PRESETS = [
     roll: { formula: "2d6", label: "Work found this week", bands: [{ upTo: 5, factor: 0.5, text: "Little work this week" }, { upTo: 10, factor: 1, text: "Steady work" }, { upTo: 12, factor: 1.5, text: "Plenty of work" }] },
     bonuses: [{ label: "Stiffed by a boss", amount: -100, percent: true, when: "chance", chance: 6 }], note: "No papers: no benefits, no check, nothing withheld." },
   { title: "Bouncer, cash", employer: "A bar", type: "piece", rate: 50, units: 3, every: 7, paid: "cash", books: false, note: "$50 a night, three nights a week." },
+  { title: "Staff reporter", employer: "The Globe", type: "weekly", rate: 467.5, every: 14, paid: "check", books: true, stories: {},
+    note: "The survey's editors and reporters, with Boston's 10%. A story replaces that week's base pay." },
   { title: "Newspaper stringer", employer: "The Globe", type: "word", rate: 0.25, units: 1200, every: 14, paid: "check", books: false,
     roll: { formula: "1d20", skill: "inv", label: "How badly the editor wants it", bands: [{ upTo: 5, factor: 0, text: "Spiked" }, { upTo: 11, factor: 0.32, text: "Inside pages, 8¢ a word" }, { upTo: 16, factor: 0.6, text: "Metro front, 15¢ a word" }, { upTo: 99, factor: 1, text: "Page one, 25¢ a word" }] },
     note: "Freelance: paid by the word, by where the story runs. Nothing withheld (a 1099)." },
@@ -352,8 +399,9 @@ export function makeHome(part = {}) {
     people: Math.max(1, Math.round(Number(part.people) || 1)),
     extras: (part.extras ?? []).map((x) => ({ id: x.id || uid(), label: String(x.label ?? "Bill"), amount: Math.max(0, cents(x.amount)), monthly: x.monthly !== false })),
     on: !!part.on,
-    next: Number.isFinite(part.next) ? part.next : null,
-    rentNext: Number.isFinite(part.rentNext) ? part.rentNext : null,
+    // The job whose paychecks pay the bills: the first that pays, unless the GM picks one.
+    job: part.job ? String(part.job) : null,
+    // Overdue bills, paid from the wallet when the player says.
     owed: Math.max(0, cents(part.owed ?? 0))
   };
 }
@@ -382,24 +430,33 @@ export function homeBills(home, { monthly: more = [] } = {}) {
   return { weekly, monthly, perWeek };
 }
 
+/**
+ * What the bills take out of one of a job's paychecks: [{ key, label, full, per, amount }]. A
+ * month is four weeks. home: null leaves only `monthly` (bills kept elsewhere, a deposit box).
+ * weeks: the weeks to pay for, when not a whole pay period (a job that ended in the middle).
+ */
+export function billShares(home, job, { monthly = [], weeks = billWeeks(job) } = {}) {
+  const b = home ? homeBills(home, { monthly }) : { weekly: [], monthly: monthly.map((x) => ({ ...x, amount: cents(x.amount) })) };
+  return [...b.monthly.map((x) => ({ key: x.key, label: x.label, full: x.amount, per: "month", amount: cents((x.amount * weeks) / 4) })),
+    ...b.weekly.map((x) => ({ key: x.key, label: x.label, full: x.amount, per: "week", amount: cents(x.amount * weeks) }))].filter((x) => x.amount > 0);
+}
+/** The job whose paychecks pay the bills in a month (0 to 11): the GM's pick, or the first that pays then. */
+export function billJob(jobs, home, month = null) {
+  const pays = jobs.filter((j) => j.active && j.left !== 0 && inSeason(j, month));
+  return pays.find((j) => j.id === home?.job) ?? pays.find((j) => j.every > 0) ?? pays[0] ?? null;
+}
+/** The weeks a job has run since its last payday. */
+export function weeksSincePay(job, now) {
+  if (!(job.every > 0) || !Number.isFinite(job.next)) return 0;
+  return (Math.min(job.every, Math.max(0, job.every - (job.next - now) / DAY)) / job.every) * billWeeks(job);
+}
+
 /** What a character takes home in an average week from their jobs, after deductions, cash on the side not counted. */
 export function weeklyTakeHome(jobs) {
   return cents(jobs.filter((j) => j.active).reduce((s, j) => {
     const p = computePay(j, { chance: () => false });
     return s + (p.net * seasonWeeks(j)) / 52 / weeksOf(j);
   }, 0));
-}
-
-/** The bill days due by `now`: { weeks: [t], months: [t], next, rentNext }. */
-export function billsDue(home, now, max = 60) {
-  const h = makeHome(home), weeks = [], months = [];
-  if (!h.on) return { weeks, months, next: h.next, rentNext: h.rentNext };
-  let t = h.next ?? now + 7 * DAY, m = h.rentNext ?? now + 30 * DAY;
-  while (t <= now && weeks.length < max) { weeks.push(t); t += 7 * DAY; }
-  while (m <= now && months.length < max) { months.push(m); m += 30 * DAY; }
-  if (t <= now) t += Math.ceil((now - t + 1) / (7 * DAY)) * 7 * DAY;
-  if (m <= now) m += Math.ceil((now - m + 1) / (30 * DAY)) * 30 * DAY;
-  return { weeks, months, next: t, rentNext: m };
 }
 
 /** Every guide line and preset matching a search, for the job guide's list. */

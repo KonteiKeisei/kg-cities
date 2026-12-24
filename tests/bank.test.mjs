@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CHAINS, assignNames, chainsFor, parseNames, placeStores, shareStores, storesOf } from "../scripts/chains.mjs";
-import { BOX_SIZES, MONTH, accountOf, boxBills, boxRentDue, boxRentsDue, credit, debit, makeAccount, openAccount, putInWallet, takeFromWallet, walletDollars } from "../scripts/bank-core.mjs";
+import { BOX_SIZES, accountOf, boxBills, credit, debit, makeAccount, openAccount, putInWallet, takeFromWallet, walletDollars } from "../scripts/bank-core.mjs";
 import { homeBills, makeHome } from "../scripts/payroll-core.mjs";
 import { walletValue } from "../scripts/money.mjs";
 
@@ -81,20 +81,6 @@ test("cash moves between the wallet and the account at the dollar rate, big sums
   assert.equal(walletValue(after), 307);
   assert.equal(takeFromWallet(wallet, 20000, 1000), null);
   assert.equal(walletDollars(putInWallet({}, 40, 100), 100), 40);
-});
-
-test("a box's rent is due a month after it is rented, and every month after", () => {
-  const b = { id: "b", number: "214", size: "small", fee: BOX_SIZES.small.fee, bank: "BayBank", next: 1000 };
-  assert.deepEqual(boxRentDue(b, 999).months, []);
-  const due = boxRentDue(b, 1000 + MONTH * 2);
-  assert.equal(due.months.length, 3);
-  assert.equal(due.next, 1000 + MONTH * 3);
-  const acc = makeAccount({ bank: "BayBank", boxes: [b, { ...b, id: "c", number: "215", next: 5e9 }] });
-  const rents = boxRentsDue(acc, 1000 + MONTH);
-  assert.equal(rents.lines.length, 1);
-  assert.equal(rents.lines[0].amount, BOX_SIZES.small.fee * 2);
-  assert.match(rents.lines[0].label, /Box|box 214, BayBank × 2 months/);
-  assert.equal(rents.boxes.find((x) => x.id === "b").next, 1000 + MONTH * 2);
 });
 
 test("the budget counts a box's rent without the household keeping it", () => {

@@ -126,11 +126,13 @@ globalThis.ChatMessage = { create: async (m) => log(m.speaker?.alias ?? "Chat", 
 
 const { Payroll } = await import("../scripts/payroll.mjs");
 const { PayrollUI } = await import("../scripts/ui-payroll.mjs");
+const { Finances } = await import("../scripts/ui-finances.mjs");
 const { PRESETS, GUIDE, guideJob, makeJob, DAY } = await import("../scripts/payroll-core.mjs");
 const { dateLabel } = await import("../scripts/payroll.mjs");
 let payrollUI;
 const payroll = new Payroll({ dollarRate: () => 1000, onChange: () => payrollUI.refresh() });
-payrollUI = new PayrollUI({ payroll, dollarRate: () => 1000 });
+const finances = new Finances({ payroll, dollarRate: () => 1000 });
+payrollUI = new PayrollUI({ payroll, finances, dollarRate: () => 1000 });
 payroll.install();
 
 // The table's six, as the GM would set them up.
@@ -142,10 +144,10 @@ await give("bk", [preset("Cash work, no papers")]);
 await give("gb", [makeJob({ ...guideJob(GUIDE["Blue collar"][0]), employer: "City of Boston, Public Works", next: 4 * DAY, bonuses: [{ label: "Side delivery (no questions)", amount: 300, when: "once", cash: true }] })]);
 await give("mc", [makeJob({ ...guideJob(GUIDE["Blue collar"][1]), employer: "Flanagan's Garage", paid: "cash", next: 4 * DAY,
   roll: { formula: "2d6", label: "How busy the shop is", bands: [{ upTo: 4, factor: 0.85, text: "Slow week: sent home early" }, { upTo: 9, factor: 1, text: "Steady" }, { upTo: 12, factor: 1.2, text: "Slammed: overtime" }] } })]);
-await give("rp", [makeJob({ ...PRESETS.find((p) => p.title === "Newspaper stringer"), next: 11 * DAY })]);
+await give("rp", [makeJob({ ...PRESETS.find((p) => p.title === "Staff reporter"), next: 11 * DAY })]);
 
-// Their households: bills start the day after the first payday.
-const home = (id, h) => actors.get(id).update({ "flags.kg-cities.payroll.home": { on: true, next: 6 * DAY, rentNext: 6 * DAY, ...h } });
+// Their households: the bills come out of their paychecks.
+const home = (id, h) => actors.get(id).update({ "flags.kg-cities.payroll.home": { on: true, ...h } });
 await home("hk", { housing: "mortgage", hood: "charlestown", vehicle: "car", food: "liberal" });
 await home("kid", { dependant: true, vehicle: "oldcar" });
 await home("bk", { housing: "rent", hood: "eastie", housingCost: 200, vehicle: "motorcycle", food: "thrifty" });
@@ -153,13 +155,25 @@ await home("gb", { housing: "rent", hood: "dorchester", vehicle: "truck", food: 
 await home("mc", { housing: "rent", hood: "southie", vehicle: "oldcar", food: "low" });
 await home("rp", { housing: "rent", hood: "jp", vehicle: "car", food: "low" });
 
+// The Finances tab as Tidy shows it: its theme's colours round the panel.
+let sheet = null;
+function tidySheet(id, dark) {
+  sheet?.remove();
+  sheet = document.createElement("div");
+  sheet.style.cssText = `position:absolute;left:20px;top:20px;width:${window.sheetWidth ?? 740}px;height:calc(100vh - 80px);overflow:auto;padding:10px;border-radius:6px;color-scheme:${dark ? "dark" : "light"};background:${dark ? "#1a1b20" : "#efe8e3"};color:${dark ? "#fff" : "#000"};--t5e-theme-color-default:#741b2b;--t5e-font-family-title:"Palatino Linotype",serif`;
+  sheet.innerHTML = '<div class="kgc-finances kgc-fin-tidy"></div>';
+  document.body.append(sheet);
+  finances.mount(sheet.firstChild, actors.get(id));
+}
+window.tidySheet = tidySheet;
+
 const clock = document.getElementById("clock");
 const tick = async (days) => { game.time.worldTime += days * DAY; clock.textContent = dateLabel(game.time.worldTime); fire("updateWorldTime", game.time.worldTime, days * DAY); await payroll.running; payrollUI.refresh(); };
 clock.textContent = dateLabel(0);
 const bar = document.getElementById("controls");
 for (const [label, fn] of Object.entries({
   "+1 day": () => tick(1), "+1 week": () => tick(7), "+3 months": () => tick(91),
-  "Payroll (GM)": () => payrollUI.open(), "Your pay (player)": () => { user.isGM = false; payrollUI.openMine(); user.isGM = true; }
+  "Payroll (GM)": () => payrollUI.open(), "Finances (window)": () => payrollUI.openMine(), "Finances (Tidy, dark)": () => tidySheet("rp", true), "Finances (Tidy, light)": () => tidySheet("rp", false)
 })) { const b = document.createElement("button"); b.textContent = label; b.onclick = fn; bar.append(b); }
 payrollUI.open();
 window.payroll = payroll; window.payrollUI = payrollUI; window.tick = tick; window.actors = actors; window.settings = settings;

@@ -100,7 +100,7 @@ export function openBank(bank, place, actor) {
           <div class="bk-rent"><select data-f="size" aria-label="Box size">${opts(Object.entries(BOX_SIZES).map(([k, s]) => [k, `${s.label}, ${dollars(s.fee)} a month`]), this.size)}</select>
             <select data-f="pay" aria-label="Pay the first month from">${opts([["account", "First month from the account"], ["wallet", "First month in cash"]], this.pay)}</select>
             <button type="button" class="btn" data-act="rent" ${why ? `disabled data-tooltip="${esc(why)}"` : ""}><i class="fa-solid fa-box-archive"></i> Rent a box</button></div>
-          <p class="hint">${why ? esc(why) : "The rent comes with the bills each month. Only this character can open the box, and only at this branch."}</p>`;
+          <p class="hint">${why ? esc(why) : "The rent comes out of each paycheck with the other bills. Only this character can open the box, and only at this branch."}</p>`;
       }
 
       #change(e) {

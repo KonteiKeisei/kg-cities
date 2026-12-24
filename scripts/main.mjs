@@ -25,6 +25,7 @@ import { PhoneUI } from "./ui-phone.mjs";
 import { formatNumber, sameNumber } from "./phone-core.mjs";
 import { Payroll, jobsOf, saveJobs } from "./payroll.mjs";
 import { PayrollUI } from "./ui-payroll.mjs";
+import { Finances } from "./ui-finances.mjs";
 import { openChainStores } from "./ui-chains.mjs";
 import { Bank } from "./bank.mjs";
 import { holdSelection, listenForShops, openForAll, shopActorOf, shopMenu } from "./shops.mjs";
@@ -133,7 +134,10 @@ const phoneUI = new PhoneUI({
 });
 // Paychecks: jobs on characters, paid on the world clock by the GM in charge's client.
 const payroll = new Payroll({ dollarRate: () => travel.dollarRate(), onChange: () => payrollUI.refresh() });
-const payrollUI = new PayrollUI({ payroll, dollarRate: () => travel.dollarRate() });
+const finances = new Finances({ payroll, dollarRate: () => travel.dollarRate() });
+const payrollUI = new PayrollUI({ payroll, finances, dollarRate: () => travel.dollarRate() });
+// The Finances tab on Tidy 5e's character sheet.
+finances.registerTidy();
 // Banks: accounts on characters, safe deposit boxes as Item Piles vaults made by the GM in charge.
 const bank = new Bank({ dollarRate: () => travel.dollarRate(), onChange: () => refreshBank() });
 
@@ -671,7 +675,7 @@ Hooks.once("init", () => {
     },
     /**
      * Payroll: jobs on characters (flags.kg-cities.payroll.jobs), paid on the world clock. open()
-     * is the GM's Payroll or a player's Your pay; jobs(actor) and setJobs(actor, jobs) read and
+     * is the GM's Payroll or a player's Finances; jobs(actor) and setJobs(actor, jobs) read and
      * write them; payNow(actor, jobId) pays one outside its schedule; runDue() pays what is due.
      */
     payroll: {
@@ -858,8 +862,9 @@ Hooks.on("getSceneControlButtons", (controls) => {
     if (!game.user.isGM && myDevices().length) {
       controls.tokens.tools.kgCitiesPager = { name: "kgCitiesPager", title: "Your pager and address book", icon: "fa-solid fa-address-book", order: 121, button: true, onChange: () => phoneUI.openMyDevices() };
     }
-    controls.tokens.tools.kgCitiesPayroll = {
-      name: "kgCitiesPayroll", title: game.user.isGM ? "Payroll: jobs, paydays and the 1986 job guide" : "Your pay: jobs, pay stubs and checks",
+    // Players have the Finances tab on Tidy's sheet, and the button only without it.
+    if (game.user.isGM || !finances.tab) controls.tokens.tools.kgCitiesPayroll = {
+      name: "kgCitiesPayroll", title: game.user.isGM ? "Payroll: all players, jobs, bills and the 1986 job guide" : "Finances: paydays, bills and pay stubs",
       icon: "fa-solid fa-money-check-dollar", order: 122, button: true, onChange: () => payrollUI.open()
     };
   }

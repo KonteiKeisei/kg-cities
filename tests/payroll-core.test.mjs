@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOSTON, DAY, GUIDE, PRESETS, billsDue, computePay, describeRate, dueTimes, federalTax, guideJob, homeBills, inSeason, makeJob, pickBand, searchGuide, weekly, weeklyTakeHome } from "../scripts/payroll-core.mjs";
+import { BOSTON, DAY, GUIDE, PRESETS, billJob, billShares, computePay, describeRate, dueTimes, federalTax, guideJob, homeBills, inSeason, makeHome, makeJob, makeStory, pickBand, searchGuide, storyWeeks, weekly, weeklyTakeHome, weeksSincePay } from "../scripts/payroll-core.mjs";
 
 test("1986 federal tax matches the IRS's worked example", () => {
   // $25,000 of wages, one exemption, the standard deduction: $4,066.60 by the rate schedule.
@@ -32,12 +32,58 @@ test("living costs: rent by neighbourhood, a car, groceries; a dependant pays on
   const kid = homeBills({ dependant: true, vehicle: "car" });
   assert.deepEqual([...kid.weekly, ...kid.monthly].map((b) => b.key), ["gas", "insurance"]);
   assert.ok(own.perWeek > kid.perWeek);
-  assert.deepEqual(billsDue({ on: true, next: 7 * DAY, rentNext: 30 * DAY }, 31 * DAY).weeks, [7 * DAY, 14 * DAY, 21 * DAY, 28 * DAY]);
-  assert.equal(billsDue({ on: false, next: 0 }, 31 * DAY).weeks.length, 0);
   assert.equal(weeklyTakeHome([makeJob({ type: "weekly", rate: 300, every: 14 })]), 300);
 });
 
 const never = () => false, always = () => true;
+
+const HOME = { on: true, housing: "rent", hood: "dorchester", food: "low" }; // $400 and $90 a month, $24 a week
+const sum = (list) => Math.round(list.reduce((s, b) => s + b.amount, 0) * 100) / 100;
+
+test("bills come out of each paycheck: a quarter of the month's weekly, half biweekly, all monthly", () => {
+  const shares = (every) => billShares(HOME, makeJob({ every })).map((b) => b.amount);
+  assert.deepEqual(shares(7), [100, 22.5, 24]);
+  assert.deepEqual(shares(14), [200, 45, 48]);
+  assert.deepEqual(shares(30), [400, 90, 96]);
+  assert.deepEqual(shares(0), [100, 22.5, 24], "when the GM says: a week");
+  assert.deepEqual(billShares(null, makeJob({ every: 14 }), { monthly: [{ key: "box", label: "Box", amount: 4 }] }).map((b) => b.amount), [2]);
+});
+
+test("take-home is pay less taxes less bills, and what a check cannot cover is overdue", () => {
+  const job = makeJob({ type: "hourly", rate: 7.78, units: 40, every: 14, books: true });
+  const p = computePay(job, { chance: never, bills: billShares(HOME, job) });
+  assert.deepEqual([p.gross, p.withheld, p.billed, p.take, p.overdue], [622.4, -146.11, 293, 183.29, 0]);
+  const poor = computePay(makeJob({ type: "weekly", rate: 100 }), { chance: never, bills: billShares(HOME, makeJob({})) });
+  assert.deepEqual([poor.take, poor.overdue], [0, 46.5]);
+  const nothing = computePay(makeJob({ type: "weekly", rate: 0 }), { chance: never, bills: billShares(HOME, makeJob({})) });
+  assert.deepEqual([nothing.take, nothing.overdue], [0, 146.5]);
+});
+
+test("one job pays the bills: the GM's pick, or the first that pays this month", () => {
+  const a = makeJob({ id: "a", season: { from: 9, to: 3 } }), b = makeJob({ id: "b" }), c = makeJob({ id: "c", every: 0 });
+  assert.equal(billJob([a, b], {}, 10).id, "a");
+  assert.equal(billJob([a, b], {}, 6).id, "b", "out of season, the other job pays");
+  assert.equal(billJob([a, b], makeHome({ job: "b" }), 10).id, "b");
+  assert.equal(billJob([c, b], {}).id, "b", "one with paydays before one without");
+  assert.equal(billJob([makeJob({ active: false }), makeJob({ left: 0 })], {}), null);
+  assert.equal(weeksSincePay(makeJob({ every: 14, next: 14 * DAY }), 7 * DAY), 1);
+});
+
+test("a story takes its week's base pay's place", () => {
+  const job = makeJob({ type: "weekly", rate: 467.5, every: 14, stories: {} });
+  assert.equal(storyWeeks(job), 2);
+  const good = makeStory(job.stories, 0, 17, 22), short = makeStory(job.stories, 1, 14, 9);
+  assert.deepEqual([good.words, good.rate, short.words, short.rate], [1500, 0.6, 1000, 0.15]);
+  const gross = (stories) => computePay(job, { chance: never, stories }).gross;
+  assert.equal(gross([]), 935);
+  assert.equal(gross([good]), 467.5 + 900);
+  assert.equal(gross([good, short]), 1050, "a story every week: no base pay");
+  assert.equal(gross([good, { ...good }]), 467.5 + 900, "one story a week");
+  assert.equal(gross([{ ...good, week: 5 }]), 935, "not a week of this paycheck");
+  const plain = makeJob({ ...job, stories: null });
+  assert.equal(computePay(plain, { chance: never, stories: [good] }).gross, 935);
+  assert.equal(sum(computePay(job, { chance: never, stories: [good] }).lines), 1367.5);
+});
 
 test("a week's pay by every kind of job", () => {
   assert.equal(weekly(makeJob({ type: "hourly", rate: 9.5, units: 40 })), 380);

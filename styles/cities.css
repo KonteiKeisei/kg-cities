@@ -760,7 +760,9 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kgc-payroll label.wide { margin-top: 8px; }
 .kgc-payroll .pr-check-line { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--kgc-text); margin: 4px 0; flex-wrap: wrap; }
 .kgc-payroll .pr-check-line select { width: auto; }
-.kgc-payroll input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+/* A theme that turns checkboxes into wide switches laid them over their labels: here they are plain boxes. */
+.kgc-payroll.kgc-payroll input[type="checkbox"] { appearance: auto !important; flex: none; position: static; width: 16px; min-width: 0; height: 16px; margin: 0; accent-color: var(--kgc-gold); color-scheme: dark; }
+.kgc-payroll.kgc-payroll input[type="checkbox"]::before, .kgc-payroll.kgc-payroll input[type="checkbox"]::after { content: none !important; }
 .kgc-payroll .pct { display: flex; align-items: center; gap: 4px; }
 .kgc-payroll .pct input { min-width: 0; }
 .kgc-payroll .pct select { width: auto; flex: none; }
@@ -794,13 +796,62 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kgc-stub tr.tax td { color: #7a2d2d; }
 .kgc-stub tr.net td { border-top: 1px solid #2b2a24 !important; font-weight: 700; }
 .kgc-stub tr.side td { color: #3d5a2f; font-style: italic; }
-.kgc-stub-note { margin: 4px 0 0; font-size: 12px; }.kgc-payroll .pr-home { border: 1px solid var(--kgc-line-2); border-radius: 10px; padding: 10px 12px; background: rgba(255, 255, 255, 0.02); display: grid; gap: 6px; }
-.kgc-payroll .pr-budget { width: 100%; font-size: 12.5px; border-collapse: collapse; background: none; border: 0; margin-top: 4px; }
-.kgc-payroll .pr-budget td { padding: 2px 0; border: 0; border-top: 1px dashed var(--kgc-line); color: var(--kgc-muted); }
-.kgc-payroll .pr-budget td:last-child { text-align: right; color: var(--kgc-text); white-space: nowrap; }
+.kgc-stub-note { margin: 4px 0 0; font-size: 12px; }
+.kgc-payroll .pr-home { border: 1px solid var(--kgc-line-2); border-radius: 10px; padding: 10px 12px; background: rgba(255, 255, 255, 0.02); display: grid; gap: 6px; }
 .kgc-payroll .pr-sum .neg b { color: var(--kgc-danger); }
 .kgc-payroll .warn-line { margin: 4px 0 0; font-size: 12.5px; color: #ffcf70; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kgc-stub.bills header b { color: #7a2d2d; }
+.kgc-payroll .pr-all i { width: 32px; text-align: center; color: var(--kgc-gold); }
+.kgc-payroll .pr-all-table td { vertical-align: top; }
+.kgc-payroll .pr-link { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.kgc-payroll .pr-link:focus-visible, .kgc-payroll .pr-who:focus-visible { outline: 2px solid var(--kgc-gold); outline-offset: 2px; }
+
+/* Finances: the tab on Tidy's sheet and the window. It takes the text colour of whatever it is in
+   and tints it for cards and lines, so it fits Tidy's light and dark themes and the module's own. */
+.kgc-finances { --kf-accent: var(--t5e-theme-color-default, #741b2b); container: finances / inline-size; padding: 8px; font-size: 13.5px; line-height: 1.4; }
+.kgc-finances, .kgc-payroll { --kf-line: color-mix(in srgb, currentColor 20%, transparent); --kf-fill: color-mix(in srgb, currentColor 5%, transparent); --kf-bad: color-mix(in srgb, #e5404c 72%, currentColor); }
+.kgc-payroll { --kf-accent: #2a3142; color-scheme: dark; }
+.kgc-finances.kgc-finances { width: 100%; }
+.kgc-finances, .kgc-finances * { box-sizing: border-box; }
+.kgc-finances section { margin: 0 0 16px; min-width: 0; }
+.kgc-finances .kf-title.kf-title { margin: 0 0 6px; padding: 0; border: 0; font: 400 20px/1.15 var(--t5e-font-family-title, inherit); letter-spacing: 0; text-transform: none; color: inherit; }
+.kf-card { background: var(--kf-fill); border: 1px solid var(--kf-line); border-radius: 4px; padding: 10px 12px; }
+.kf-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+@container finances (max-width: 520px) { .kf-cols { grid-template-columns: minmax(0, 1fr); } .kgc-finances .kf-opt.kf-opt { display: none; } }
+.kf-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.kf-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kf-row:not(.kf-total):not(.kf-bad) b { font-weight: 500; }
+.kf-total { border-top: 1px solid var(--kf-line); margin-top: 4px; padding-top: 6px; font-weight: 700; font-size: 1.15em; }
+.kf-bad { color: var(--kf-bad); }
+.kf-dim, .kf-none { opacity: 0.8; margin: 0; }
+.kf-table + .kf-dim { margin-top: 6px; }
+.kf-date { font-size: 1.45em; font-weight: 700; line-height: 1.2; }
+.kf-take { font-size: 2.2em; font-weight: 700; line-height: 1.15; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.kf-job + .kf-job { border-top: 1px solid var(--kf-line); margin-top: 10px; padding-top: 10px; }
+.kf-job + .kf-job .kf-date { font-size: 1.15em; }
+.kf-job + .kf-job .kf-take { font-size: 1.5em; }
+.kf-week { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.kf-week + .kf-week { border-top: 1px solid var(--kf-line); }
+.kf-status { display: flex; justify-content: space-between; align-items: center; min-height: 34px; margin-top: 6px; }
+.kf-pay { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+.kgc-finances .kf-pay label { display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: inherit; color: inherit; }
+.kgc-finances .kf-pay input { width: 110px; height: 30px; }
+.kgc-finances .kf-btn.kf-btn { width: auto; min-width: 0; height: auto; min-height: 0; margin: 0; padding: 5px 12px; flex: none; border: 1px solid var(--kf-line); border-radius: 4px; background: var(--kf-accent); color: #fff; font: inherit; font-weight: 700; line-height: 1.3; white-space: nowrap; cursor: pointer; box-shadow: none; }
+.kgc-finances .kf-btn.kf-btn:hover { filter: brightness(1.25); }
+.kgc-finances .kf-btn.kf-btn:disabled { opacity: 0.5; cursor: default; }
+.kgc-finances .kf-btn.kf-btn:focus-visible, .kgc-finances .kf-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.kf-table.kf-table { width: 100%; margin: 0; border: 0; border-collapse: collapse; background: var(--kf-fill); color: inherit; font-size: inherit; }
+.kf-table.kf-table thead, .kf-table.kf-table tbody, .kf-table.kf-table tr, .kf-table.kf-table tr:nth-child(n) { background: none; color: inherit; border: 0; text-shadow: none; }
+.kf-table.kf-table th { background: var(--kf-accent); color: #fff; text-align: left; padding: 5px 8px; font-weight: 700; }
+.kf-table.kf-table td { padding: 5px 8px; border: 0; border-bottom: 1px solid var(--kf-line); text-align: left; }
+.kf-table.kf-table .kf-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kf-table .kf-sum td { font-weight: 700; }
+.kf-table .kf-btn.kf-btn { margin-left: 8px; padding: 2px 8px; }
+.kgc-finances .kf-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.kgc-finances .kgc-stub { margin: 0; }
+.kgc-finances .kf-open .kgc-stub { max-width: 380px; margin: 6px auto; }
+.kf-table .kgc-stub.kgc-stub td { padding: 1px 0; }
+.kf-table .kgc-stub.kgc-stub td:last-child { text-align: right; }
 /* Dropdown lists: the browser draws an open list itself; told the menus are dark, it draws them
    dark, and every option is light text on the panel's colour (not the window's pale text on white). */
 .kgc-ui select, .kgc-switchboard select, .kgc-device select { color-scheme: dark; }

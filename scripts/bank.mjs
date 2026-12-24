@@ -1,11 +1,11 @@
 // Banks in the world: a character's account (free; flags.kg-cities.bank), cash in and out of the
 // wallet at a branch or an ATM, paychecks paid in, and safe deposit boxes: Item Piles vaults only
-// that character can open, rented by the month (the rent comes with the bills, see payroll.mjs).
+// that character can open, rented by the month (the rent comes out of paychecks with the bills, see payroll.mjs).
 //
 // The player changes their own character's account. A box's vault is an actor, so the GM in
 // charge's client makes it, and takes it away when it is given up empty.
 
-import { BOX_SIZES, MONTH, accountOf, boxNumber, credit, debit, makeBox, openAccount, putInWallet, takeFromWallet, walletDollars } from "./bank-core.mjs";
+import { BOX_SIZES, accountOf, boxNumber, credit, debit, makeBox, openAccount, putInWallet, takeFromWallet, walletDollars } from "./bank-core.mjs";
 import { walletValue } from "./money.mjs";
 
 const ID = "kg-cities";
@@ -142,9 +142,9 @@ export class Bank {
     // Its name and picture, whichever way this Item Piles version reads the options.
     const vault = await fromUuid(made.actorUuid);
     if (vault && (vault.name !== name || vault.img !== BOX_ICON)) await vault.update({ name, img: BOX_ICON });
-    const box =makeBox({ id: foundry.utils.randomID(), number, size, fee: s.fee, vault: made.actorUuid, bank, branch, opened: now, next: now + MONTH });
+    const box =makeBox({ id: foundry.utils.randomID(), number, size, fee: s.fee, vault: made.actorUuid, bank, branch, opened: now });
     await this.#save(actor, { ...next, boxes: [...next.boxes, box] }, wallet);
-    return `${actor.name} rents box ${number} at ${bank}, ${dollars(s.fee)} a month (with the bills).`;
+    return `${actor.name} rents box ${number} at ${bank}, ${dollars(s.fee)} a month. It comes out of each paycheck.`;
   }
 
   /** Open a box: its vault, for this character. Only at its branch (the window checks). */

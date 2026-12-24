@@ -8,7 +8,6 @@
 import { COINS, walletValue } from "./money.mjs";
 
 export const DAY = 86400;
-export const MONTH = 30 * DAY;
 /** Lines of history an account keeps. */
 export const LOG_KEPT = 40;
 
@@ -40,7 +39,7 @@ export function makeAccount(part) {
 /** A character's account (an actor, or anything with its flags), or null. */
 export const accountOf = (actor) => makeAccount(actor?.flags?.["kg-cities"]?.bank);
 
-/** A box with every field: { id, number, size, fee, vault (its actor's uuid), bank, branch { city, id, name }, opened, next }. */
+/** A box with every field: { id, number, size, fee, vault (its actor's uuid), bank, branch { city, id, name }, opened }. */
 export function makeBox(part) {
   if (!part?.id) return null;
   const size = BOX_SIZES[part.size] ? part.size : "small";
@@ -49,8 +48,7 @@ export function makeBox(part) {
     fee: part.fee == null ? BOX_SIZES[size].fee : Math.max(0, cents(part.fee)),
     vault: part.vault ?? null, bank: String(part.bank ?? ""),
     branch: { city: part.branch?.city ?? null, id: part.branch?.id ?? null, name: String(part.branch?.name ?? "") },
-    opened: Number.isFinite(part.opened) ? part.opened : null,
-    next: Number.isFinite(part.next) ? part.next : null
+    opened: Number.isFinite(part.opened) ? part.opened : null
   };
 }
 
@@ -118,32 +116,6 @@ export function putInWallet(currency, dollars, rate = 1000) {
 
 /** What a wallet holds, in dollars. */
 export const walletDollars = (currency, rate = 1000) => cents(walletValue(currency) / (Number(rate) || 1000));
-
-/**
- * The months a box's rent has come due by `now`: { months: [t], next }. The first month is paid
- * when it is rented, so the next is a month on.
- */
-export function boxRentDue(box, now, max = 60) {
-  const months = [];
-  let t = Number.isFinite(box?.next) ? box.next : now + MONTH;
-  while (t <= now && months.length < max) { months.push(t); t += MONTH; }
-  if (t <= now) t += Math.ceil((now - t + 1) / MONTH) * MONTH;
-  return { months, next: t };
-}
-
-/**
- * Every box rent come due by `now`, as bill lines: { lines: [{ label, amount }], boxes (each with
- * its next rent day moved on), due (any at all) }.
- */
-export function boxRentsDue(acc, now) {
-  const lines = [], boxes = [];
-  for (const b of acc?.boxes ?? []) {
-    const { months, next } = boxRentDue(b, now);
-    if (months.length && b.fee > 0) lines.push({ label: `Safe deposit box ${b.number}, ${b.bank}${months.length > 1 ? ` × ${months.length} months` : ""}`, amount: cents(b.fee * months.length) });
-    boxes.push({ ...b, next });
-  }
-  return { lines, boxes, due: lines.length > 0 };
-}
 
 /** The boxes' monthly rents, as bills the budget shows: [{ key, label, amount }]. */
 export const boxBills = (acc) => (acc?.boxes ?? []).map((b) => ({ key: `box:${b.id}`, label: `Safe deposit box ${b.number}, ${b.bank}`, amount: b.fee }));

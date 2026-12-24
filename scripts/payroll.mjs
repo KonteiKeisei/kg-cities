@@ -1,11 +1,12 @@
 // Payroll in the world: each character's jobs (actor flags), paydays on the world clock, pay to the
 // wallet or as a paper check (an item, cashed later), and a pay stub in the chat for the
-// character's owners and the GM. Paydays are run by the GM in charge's client, so a time skip pays
+// character's owners and the GM. The bills come out of the paycheck, as taxes do; what it cannot
+// cover is overdue, and the player pays that from the wallet. Paydays are run by the GM in charge's client, so a time skip pays
 // once, however many GMs are on.
 
-import { accountOf, boxRentsDue } from "./bank-core.mjs";
-import { DAY, billsDue, cents, computePay, dollars, dueTimes, homeBills, inSeason, makeHome, makeJob, MONTHS } from "./payroll-core.mjs";
-import { addCopper, pay, walletValue } from "./money.mjs";
+import { accountOf, boxBills, takeFromWallet, walletDollars } from "./bank-core.mjs";
+import { DAY, billJob, billShares, cents, computePay, dollars, dueTimes, inSeason, makeHome, makeJob, makeStory, MONTHS, storyPay, storyWeeks, weeksSincePay } from "./payroll-core.mjs";
+import { addCopper } from "./money.mjs";
 
 const ID = "kg-cities";
 const SOCKET = `module.${ID}`;
@@ -42,11 +43,26 @@ export async function saveJobs(actor, jobs) {
 /** A character's household: where they live, what they drive, what they eat, what they owe. */
 export const homeOf = (actor) => makeHome(actor?.flags?.[ID]?.payroll?.home ?? {});
 export async function saveHome(actor, home) {
-  const h = makeHome(home);
-  // Bills start a week (rent a month) from when they are turned on.
-  if (h.on && !Number.isFinite(h.next)) h.next = game.time.worldTime + 7 * DAY;
-  if (h.on && !Number.isFinite(h.rentNext)) h.rentNext = game.time.worldTime + 30 * DAY;
-  await actor.update({ [`flags.${ID}.payroll.home`]: h });
+  await actor.update({ [`flags.${ID}.payroll.home`]: makeHome(home) });
+}
+/** What the bills take out of one of a job's paychecks: the household's when they are on, and any deposit box's rent. */
+export function billsOf(actor, job, opts = {}) {
+  const home = homeOf(actor);
+  return billShares(home.on ? home : null, job, { monthly: boxBills(accountOf(actor)), ...opts });
+}
+/** Does this job's payday at `time` pay the bills? */
+export const paysBills = (actor, job, time = game.time.worldTime) => billJob(jobsOf(actor), homeOf(actor), monthAt(time))?.id === job.id;
+/** A job's next paycheck as it stands: its stories so far, no payday roll, no chance bonuses. */
+export function nextPay(actor, job) {
+  const bills = paysBills(actor, job, job.next ?? undefined) ? billsOf(actor, job) : [];
+  return computePay(job, { chance: () => false, stories: job.written, bills });
+}
+/** What a stub left to take home (older stubs had no bills on them). */
+export const takeOf = (stub) => stub.take ?? stub.net;
+/** The weeks of a job's pay period: [{ week, from, to, story }], from and to as world times. */
+export function storyPeriod(job) {
+  const n = storyWeeks(job), end = job.every > 0 && Number.isFinite(job.next) ? job.next : null;
+  return Array.from({ length: n }, (_, week) => ({ week, from: end == null ? null : end - (n - week) * 7 * DAY + DAY, to: end == null ? null : end - (n - week - 1) * 7 * DAY, story: job.written.find((s) => s.week === week) ?? null }));
 }
 
 /** The world clock's month (0 to 11, or the calendar's), for seasons. */
@@ -60,14 +76,15 @@ const monthNames = () => {
 };
 export const monthList = () => monthNames();
 
-/** "Friday, October 17" (or as much of it as the calendar knows) for a world time. */
-export function dateLabel(t) {
+/** "Friday, October 17" (or as much of it as the calendar knows) for a world time; short: "Oct 17". */
+export function dateLabel(t, { short = false } = {}) {
   const c = game.time.calendar?.timeToComponents?.(t);
   if (!c) return `Day ${Math.floor(t / DAY) + 1}`;
   const cal = game.time.calendar;
   const days = cal?.weekdaysArray ?? (Array.isArray(cal?.days?.values) ? cal.days.values : Object.values(cal?.days?.values ?? {}));
   const wd = Number.isInteger(c.dayOfWeek) && days[c.dayOfWeek] ? `${game.i18n.localize(days[c.dayOfWeek].name ?? "")}, ` : "";
   const m = monthNames()[c.month] ?? "";
+  if (short) return `${m.slice(0, 3)} ${(c.dayOfMonth ?? 0) + 1}`.trim();
   return `${wd}${m} ${(c.dayOfMonth ?? 0) + 1}`.trim();
 }
 
@@ -101,7 +118,12 @@ export class Payroll {
       if (msg.op === "cash" && isPrimaryGM()) this.#askToCash(msg).catch((err) => console.error(`${ID} | payroll`, err));
       if (msg.op === "notice" && msg.userId === game.user.id) ui.notifications.info(msg.text);
     });
-    Hooks.on("updateWorldTime", () => this.runDue());
+    Hooks.on("updateWorldTime", () => {
+      this.runDue();
+      // A new day: "In 3 days" moves on, though nobody was paid.
+      const day = Math.floor(game.time.worldTime / DAY);
+      if (day !== this.day) { this.day = day; this.deps.onChange?.(); }
+    });
     // The windows follow a character's jobs, stubs, checks and wallet.
     const changed = (doc) => { if (doc?.flags?.[ID]?.check || doc?.documentName === "Actor") this.deps.onChange?.(); };
     Hooks.on("updateActor", (actor, changes) => { if (foundry.utils.hasProperty(changes, `flags.${ID}.payroll`) || foundry.utils.hasProperty(changes, "system.currency")) this.deps.onChange?.(); });
@@ -123,10 +145,6 @@ export class Payroll {
         for (const actor of payrollActors()) {
           const jobs = jobsOf(actor);
           if (jobs.some((j) => dueTimes(j, now).times.length)) await this.#pay(actor, jobs, (j) => dueTimes(j, now));
-          // Then the bills: paid out of what payday just put in the wallet.
-          // A safe deposit box's rent comes with them, on its own day, living costs on or off.
-          const home = homeOf(actor), due = billsDue(home, now), rent = boxRentsDue(accountOf(actor), now);
-          if (due.weeks.length || due.months.length || rent.due) await this.#bills(actor, home, due, rent);
         }
       } while (this.again);
     })().catch((err) => console.error(`${ID} | payroll`, err)).finally(() => { this.running = null; });
@@ -147,16 +165,21 @@ export class Payroll {
    * written in one go.
    */
   async #pay(actor, jobs, due) {
-    const stubs = [], checks = [];
-    let wallet = 0;
+    const stubs = [], checks = [], home = homeOf(actor);
+    let wallet = 0, owed = home.owed;
     for (const job of jobs) {
       const { times, next, manual } = due(job);
       for (const time of times) {
         if (!manual && !inSeason(job, monthAt(time))) continue;
         if (job.left === 0) break;
-        const stub = await this.#payday(actor, job, time);
+        // Paid out of turn, a job with paydays of its own leaves the bills and the stories to its next one.
+        const extra = manual && job.every > 0;
+        const bills = !extra && billJob(jobs, home, monthAt(time))?.id === job.id ? billsOf(actor, job) : [];
+        const stub = await this.#payday(actor, job, time, { bills, stories: extra ? [] : job.written });
+        if (!extra) job.written = [];
+        owed = cents(owed + stub.overdue);
         stubs.push(stub);
-        if (stub.paid === "check" && stub.net > 0) checks.push(this.#check(actor, stub));
+        if (stub.paid === "check" && stub.take > 0) checks.push(this.#check(actor, stub));
         wallet += stub.paid === "check" ? stub.cashTotal : stub.total;
         // A "once" bonus is spent; a job with paydays left counts one down.
         job.bonuses = job.bonuses.filter((b) => !stub.used.includes(b.id));
@@ -165,6 +188,7 @@ export class Payroll {
       if (!manual) job.next = next;
     }
     const update = { [`flags.${ID}.payroll.jobs`]: jobs, [`flags.${ID}.payroll.stubs`]: [...stubs, ...stubsOf(actor)].slice(0, STUBS_KEPT) };
+    if (owed !== home.owed) update[`flags.${ID}.payroll.home.owed`] = owed;
     const cur = actor.system?.currency;
     if (wallet > 0 && cur) update["system.currency"] = { ...cur, ...addCopper(cur, Math.round(wallet * this.rate)) };
     await actor.update(update);
@@ -173,45 +197,62 @@ export class Payroll {
     return stubs;
   }
 
-  /**
-   * Living costs come due: the weekly bills for each week, the monthly ones for each month, and
-   * anything still owed, taken from the wallet. Short, the wallet is emptied and the rest is owed.
-   */
-  async #bills(actor, home, due, rent = null) {
-    const bills = homeBills(home), lines = [];
-    const sum = (list) => list.reduce((s, b) => s + b.amount, 0);
-    if (due.weeks.length) for (const b of bills.weekly) lines.push({ label: due.weeks.length > 1 ? `${b.label} × ${due.weeks.length} weeks` : b.label, amount: cents(b.amount * due.weeks.length) });
-    if (due.months.length) for (const b of bills.monthly) lines.push({ label: due.months.length > 1 ? `${b.label} × ${due.months.length} months` : b.label, amount: cents(b.amount * due.months.length) });
-    if (rent?.due) lines.push(...rent.lines);
-    if (home.owed > 0) lines.push({ label: "Still owed from before", amount: home.owed });
-    const total = cents(sum(lines));
-    const cur = actor.system?.currency, rate = this.rate;
-    let paid = 0, wallet = null;
-    if (cur) {
-      const have = walletValue(cur) / rate;
-      paid = cents(Math.min(have, total));
-      const r = pay(cur, Math.round(paid * rate)) ?? pay(cur, walletValue(cur));
-      if (r) wallet = { ...cur, ...r.after };
-    }
-    const owed = cents(cur ? total - paid : 0);
-    const update = { [`flags.${ID}.payroll.home`]: { ...home, next: due.next, rentNext: due.rentNext, owed } };
-    if (rent?.due) update[`flags.${ID}.bank.boxes`] = rent.boxes;
-    if (wallet) update["system.currency"] = wallet;
-    await actor.update(update);
-    if (!total) return;
-    const owners = game.users.filter((u) => u.isGM || actor.testUserPermission(u, "OWNER")).map((u) => u.id);
-    const time = due.weeks.at(-1) ?? due.months.at(-1) ?? game.time.worldTime;
-    const content = `<div class="kgc-stub-msg"><div class="kgc-stub bills"><header><b>Bills</b><span>${esc(dateLabel(time))}</span></header>
-      <table>${lines.map((l) => `<tr><td>${esc(l.label)}</td><td>${dollars(l.amount)}</td></tr>`).join("")}
-      <tr class="net"><td>${cur ? "Paid from the wallet" : "Due (note it down)"}</td><td>${dollars(cur ? paid : total)}</td></tr>
-      ${owed > 0 ? `<tr class="tax"><td>Short: owed</td><td>${dollars(owed)}</td></tr>` : ""}</table>
-      ${owed > 0 && checksOf(actor).length ? `<div class="kgc-stub-roll">${dollars(checksOf(actor).reduce((s, i) => s + (i.flags[ID].check.amount ?? 0), 0))} in paychecks not cashed: cash them and pay up.</div>` : ""}</div></div>`;
-    await ChatMessage.create({ content, whisper: owners, speaker: { alias: `Bills: ${actor.name}` }, flags: { [ID]: { bills: true } } });
+  /** The users who hear of a character's money: its owners and the GMs. */
+  #whisper(actor) { return game.users.filter((u) => u.isGM || actor.testUserPermission(u, "OWNER")).map((u) => u.id); }
+
+  /** Pay overdue bills from the wallet, all or part. Gives what was paid. */
+  async payOverdue(actor, amount) {
+    const { owed } = homeOf(actor), cur = actor.system?.currency;
+    const paid = cents(Math.min(Number(amount) || 0, owed, cur ? walletDollars(cur, this.rate) : 0));
+    if (!(paid > 0)) { ui.notifications.warn("There is no money in the wallet to pay with."); return 0; }
+    const wallet = takeFromWallet(cur, paid, this.rate);
+    if (!wallet) return 0;
+    const left = cents(owed - paid);
+    await actor.update({ "system.currency": wallet, [`flags.${ID}.payroll.home.owed`]: left });
+    await ChatMessage.create({ content: `<p>${esc(actor.name)} paid ${dollars(paid)} of overdue bills.${left > 0 ? ` ${dollars(left)} is still overdue.` : ""}</p>`, whisper: this.#whisper(actor), speaker: { alias: `Bills: ${actor.name}` } });
+    return paid;
   }
 
-  async #payday(actor, job, time) {
+  /** What becomes overdue when a job goes: its share of the bills since its last payday, unless another job pays them. */
+  overdueIfRemoved(actor, jobId) {
+    const jobs = jobsOf(actor), home = homeOf(actor), month = monthAt(game.time.worldTime), job = billJob(jobs, home, month);
+    if (job?.id !== jobId || billJob(jobs.filter((j) => j.id !== jobId), home, month)) return 0;
+    return cents(billsOf(actor, job, { weeks: weeksSincePay(job, game.time.worldTime) }).reduce((s, b) => s + b.amount, 0));
+  }
+  async removeJob(actor, jobId) {
+    const over = this.overdueIfRemoved(actor, jobId), update = { [`flags.${ID}.payroll.jobs`]: jobsOf(actor).filter((j) => j.id !== jobId) };
+    if (over > 0) update[`flags.${ID}.payroll.home.owed`] = cents(homeOf(actor).owed + over);
+    await actor.update(update);
+  }
+
+  /** Roll a week's story: how long it ran, and what it pays a word. It takes that week's base pay's place. */
+  async writeStory(actor, jobId, week) {
+    const jobs = jobsOf(actor), job = jobs.find((j) => j.id === jobId);
+    if (!job?.stories || !(week >= 0 && week < storyWeeks(job)) || job.written.some((s) => s.week === week)) return null;
+    const roll = (key) => { const b = skillBonus(actor, key); return new Roll(`1d20${b ? ` ${b < 0 ? "-" : "+"} ${Math.abs(b)}` : ""}`).evaluate(); };
+    const words = await roll(job.stories.wordSkill), rate = await roll(job.stories.paySkill);
+    const story = makeStory(job.stories, week, words.total, rate.total);
+    job.written.push(story);
+    await saveJobs(actor, jobs);
+    const names = Object.fromEntries(skillChoices());
+    await ChatMessage.create({
+      content: `<p>${esc(job.employer || job.title)}: a story of ${story.words.toLocaleString("en-US")} words at ${Math.round(story.rate * 100)}¢ a word pays <b>${dollars(storyPay(story))}</b>.</p>
+        <p>Word count${job.stories.wordSkill ? ` (${esc(names[job.stories.wordSkill] ?? job.stories.wordSkill)})` : ""}: ${words.total}. Pay${job.stories.paySkill ? ` (${esc(names[job.stories.paySkill] ?? job.stories.paySkill)})` : ""}: ${rate.total}.</p>`,
+      rolls: [words, rate], whisper: this.#whisper(actor), speaker: { alias: actor.name }
+    });
+    return story;
+  }
+  async removeStory(actor, jobId, week) {
+    const jobs = jobsOf(actor), job = jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    job.written = job.written.filter((s) => s.week !== week);
+    await saveJobs(actor, jobs);
+  }
+
+  async #payday(actor, job, time, { bills = [], stories = [] } = {}) {
     let roll = null, rollText = "";
-    if (job.roll) {
+    // A period that is all stories has no base pay to roll for.
+    if (job.roll && !(job.stories && stories.length >= storyWeeks(job))) {
       const bonus = skillBonus(actor, job.roll.skill);
       const formula = `${job.roll.formula}${bonus ? ` ${bonus < 0 ? "-" : "+"} ${Math.abs(bonus)}` : ""}`;
       try {
@@ -220,31 +261,30 @@ export class Payroll {
         rollText = `${job.roll.label || "Payday roll"}: ${formula} = ${r.total}`;
       } catch (err) { console.warn(`${ID} | payroll roll ${formula}`, err); }
     }
-    const p = computePay(job, { roll });
+    const p = computePay(job, { roll, bills, stories });
     return {
       id: foundry.utils.randomID(), jobId: job.id, title: job.title, employer: job.employer, time, paid: job.paid,
       rollText, band: p.band?.text ?? "", lines: p.lines, taxes: p.taxes, cash: p.cash,
-      gross: p.gross, withheld: p.withheld, net: p.net, cashTotal: p.cashTotal, total: p.total, used: p.used
+      gross: p.gross, withheld: p.withheld, net: p.net, bills: p.bills.map((b) => ({ label: b.label, amount: b.amount })), billed: p.billed, overdue: p.overdue, take: p.take, cashTotal: p.cashTotal, total: p.total, used: p.used
     };
   }
 
-  /** A paper check for a stub's net pay: an item the character holds until it is cashed. */
+  /** A paper check for what a stub leaves to take home: an item the character holds until it is cashed. */
   #check(actor, stub) {
     const type = game.system.id === "dnd5e" ? "loot" : (game.documentTypes?.Item ?? []).find((t) => t !== "base") ?? "base";
     const from = stub.employer || stub.title;
     return {
-      name: `Paycheck: ${from}, ${dollars(stub.net)}`, type, img: CHECK_ICON,
-      system: game.system.id === "dnd5e" ? { description: { value: `<p>Pay to the order of ${esc(actor.name)}: <b>${dollars(stub.net)}</b>, from ${esc(from)}, ${esc(dateLabel(stub.time))}. Cash it from <b>Your pay</b>.</p>` }, quantity: 1, weight: { value: 0 } } : {},
-      flags: { [ID]: { check: { amount: stub.net, from, stub: stub.id, time: stub.time, payee: actor.id } } }
+      name: `Paycheck: ${from}, ${dollars(stub.take)}`, type, img: CHECK_ICON,
+      system: game.system.id === "dnd5e" ? { description: { value: `<p>Pay to the order of ${esc(actor.name)}: <b>${dollars(stub.take)}</b>, from ${esc(from)}, ${esc(dateLabel(stub.time))}. Cash it from the <b>Finances</b> tab.</p>` }, quantity: 1, weight: { value: 0 } } : {},
+      flags: { [ID]: { check: { amount: stub.take, from, stub: stub.id, time: stub.time, payee: actor.id } } }
     };
   }
 
   /** The pay stubs in the chat, for the character's owners and the GMs. */
   async #tell(actor, stubs, { wallet, noWallet }) {
-    const owners = game.users.filter((u) => u.isGM || actor.testUserPermission(u, "OWNER")).map((u) => u.id);
     const content = `<div class="kgc-stub-msg">${stubs.map((s) => stubHtml(s)).join("")}
       ${wallet > 0 ? `<p class="kgc-stub-note"><i class="fa-solid fa-wallet"></i> ${dollars(wallet)} ${noWallet ? "in cash (this system has no wallet: note it down)" : "into the wallet"}</p>` : ""}</div>`;
-    await ChatMessage.create({ content, whisper: owners, speaker: { alias: `Payday: ${actor.name}` }, flags: { [ID]: { payday: true } } });
+    await ChatMessage.create({ content, whisper: this.#whisper(actor), speaker: { alias: `Payday: ${actor.name}` }, flags: { [ID]: { payday: true } } });
   }
 
   /* -------- Cashing checks -------- */
@@ -287,11 +327,13 @@ export class Payroll {
 /** One pay stub, as the chat and the windows show it. */
 export function stubHtml(s) {
   const row = (l, a, cls = "") => `<tr class="${cls}"><td>${esc(l)}</td><td>${dollars(a)}</td></tr>`;
+  const bills = s.bills ?? [];
   return `<div class="kgc-stub"><header><b>${esc(s.employer || s.title)}</b><span>${esc(dateLabel(s.time))}</span></header>
     ${s.employer ? `<div class="kgc-stub-job">${esc(s.title)}</div>` : ""}
-    ${s.rollText ? `<div class="kgc-stub-roll"><i class="fa-solid fa-dice"></i> ${esc(s.rollText)}${s.band ? `: ${esc(s.band)}` : ""}</div>` : ""}
+    ${s.rollText ? `<div class="kgc-stub-roll"><i class="fa-solid fa-dice"></i> ${esc(s.rollText)}</div>` : ""}
     <table>${s.lines.map((l) => row(l.label, l.amount)).join("")}
-      ${s.taxes.length ? row("Gross", s.gross, "sum") + s.taxes.map((t) => row(t.label, t.amount, "tax")).join("") : ""}
-      ${row(s.paid === "check" ? "Net pay, by check" : "Net pay, in cash", s.net, "net")}
+      ${s.taxes.length || bills.length ? row("Gross pay", s.gross, "sum") : ""}${s.taxes.map((t) => row(t.label, t.amount, "tax")).join("")}${bills.map((b) => row(b.label, -b.amount, "tax")).join("")}
+      ${s.overdue > 0 ? row("Not covered, now overdue", s.overdue, "tax") : ""}
+      ${row(`Take-home, ${s.paid === "check" ? "by check" : "in cash"}`, takeOf(s), "net")}
       ${s.cash.map((c) => row(`${c.label} (cash, on the side)`, c.amount, "side")).join("")}</table></div>`;
 }
