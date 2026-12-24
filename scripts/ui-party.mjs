@@ -246,7 +246,8 @@ class PartyTokenFit {
     if (wanted === 1 && !token.kgcFitState) return;
     token.kgcFitState = fitMesh(token.mesh, wanted, token.kgcFitState ?? {});
     token.kgcFitFactor = wanted;
-    for (const part of [token.kgcPartyPortraits, token.border]) {
+    if (token.kgcComms && token.kgcCommsFar !== wanted > 1) token.kgcCommsNow();
+    for (const part of [token.kgcPartyPortraits, token.kgcComms, token.border]) {
       if (!part || part.destroyed) continue;
       part.pivot.set(w / 2, h / 2);
       part.position.set(w / 2, h / 2);

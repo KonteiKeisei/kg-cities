@@ -3,6 +3,24 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 07:41 | Claude | done
+Task: Commit, push and release 0.18.10 (the user asked).
+Files: WORKLOG.md, git and GitHub only
+Result: One commit with everything in the 0.18.10 zip since 0.18.9, released as v0.18.10.
+Left: Not committed: tools/console/, tools/mockups/comms-icons.html, tools/mockups/device-tab.html, .claude/, unsleeping-pagers/. The live server still needs the update.
+
+## 2026-12-24 04:58 | Claude | done
+Task: Build 0.18.10: comms badges on tokens and groups, Is light source and Is communication device in Power Config, pagers on a battery. Night vision goggles gave no vision.
+Files: scripts/comms.mjs (new), scripts/power.mjs, scripts/power-config.mjs, scripts/main.mjs, scripts/ui-party.mjs, styles/cities.css, tests/, CHANGELOG.md, README.md, module.json, tools/console/nvg-fix.js and nvg-check.js (new), dist/, installed kg-cities
+Result: Built dist/kg-cities-0.18.10.zip and installed it locally. 174/174 tests pass, checked in local Foundry. Goggles: a powered device linked to an activity skipped the activity's own effects; it now applies them while on.
+Left: Not committed, pushed or released. Not checked from a player's own client. Pages still reach a pager without a battery.
+
+## 2026-12-24 04:36 | Claude | done
+Task: Mock up comms icons on tokens (short range radios, long range pagers, group totals). No module code.
+Files: tools/mockups/comms-icons.html (new)
+Result: Interactive mockup: effect icons or badges, group totals, and Is light source / Is communication device in Power Config.
+Left: The user picks a look. Pagers have no battery settings yet. Nothing built in the module, not committed.
+
 ## 2026-12-24 04:18 | Claude | done
 Task: Commit, push and release 0.18.9 (the user asked).
 Files: WORKLOG.md, git and GitHub only

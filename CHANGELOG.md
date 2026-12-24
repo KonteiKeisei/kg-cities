@@ -1,5 +1,14 @@
 # KG Cities changelog
 
+## 0.18.10 (beta)
+
+- **Fixed: night vision goggles set up in Power Config gave no night vision.** Linking a device to an activity switched the battery but skipped the activity's own effects. Now they are on the character while the device is on, and come off when it is switched off or runs out. A device that was already on needs switching off and on once.
+- **Communication badges on tokens.** Green means a working short range radio, amber a working long range pager. A device that is off or has no power does not count. A group's token shows how many of its members have one, such as 2/6: outlined when only some do, solid when everyone does. Hover it to see who has what. Vehicles are not counted.
+- Players see badges on characters they can observe. Each user can hide them in the module settings.
+- **Power Config: "Is light source" and "Is communication device"** are set separately, and a device can be either, both or neither. A communication device is short or long range.
+- **Pagers take a 9-volt battery, which lasts a year** switched on. Load one and switch the pager on for its badge. Pages still arrive without one.
+- Devices that plug in can have no batteries, just a switch. The TRC-412 road emergency CB is one.
+
 ## 0.18.9 (beta)
 
 - **New Radio Shack stock comes from your own compendium** (Salty-Custom), where it has the item, and is linked to it for CAT. When you raise an item's version there, CAT offers the update on the shop's copy and on any bought from it. Without that compendium, the built-in catalog is used as before.

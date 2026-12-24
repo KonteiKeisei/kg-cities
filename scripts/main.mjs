@@ -27,6 +27,7 @@ import { Payroll, jobsOf, saveJobs } from "./payroll.mjs";
 import { PayrollUI } from "./ui-payroll.mjs";
 import { Finances } from "./ui-finances.mjs";
 import { registerPower } from "./power.mjs";
+import { registerComms } from "./comms.mjs";
 import { registerSheetPrices } from "./sheet-prices.mjs";
 import { openChainStores } from "./ui-chains.mjs";
 import { Bank } from "./bank.mjs";
@@ -141,6 +142,7 @@ const payrollUI = new PayrollUI({ payroll, finances, dollarRate: () => travel.do
 // The Finances tab on Tidy 5e's character sheet.
 finances.registerTidy();
 registerPower();
+registerComms();
 // Item prices on Tidy 5e's sheets, in dollars and cents.
 registerSheetPrices();
 // Banks: accounts on characters, safe deposit boxes as Item Piles vaults made by the GM in charge.

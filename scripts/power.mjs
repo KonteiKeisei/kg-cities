@@ -14,11 +14,13 @@ const deviceProfiles = {
   "Flashlight": flashlight({ bright: 30, dim: 60, angle: 30, color: "#f0fd8b", ...beam }),
   "Fulton MX-991/U Flashlight": flashlight({ bright: 30, dim: 30, angle: 55, color: "#fd8b91", ...beam }),
   "Plastic Flashlight": flashlight({ bright: 15, dim: 45, angle: 360, color: "#f0fd8b", ...beam }),
-  "Realistic TRC-217 walkie-talkie, 40 channels": { cell: "AA", count: 8, hours: 24 },
+  "Realistic TRC-217 walkie-talkie, 40 channels": { cell: "AA", count: 8, hours: 24, comm: "short" },
   "Realistic PRO-31 hand-held scanner": { cell: "AA", count: 6, hours: 24 },
-  "Realistic TRC-500 headset walkie-talkie": { cell: "9V", count: 1, hours: 24 },
+  "Realistic TRC-500 headset walkie-talkie": { cell: "9V", count: 1, hours: 24, comm: "short" },
   "Tandy 102 portable computer": { cell: "AA", count: 4, hours: 20 },
-  "Realistic TRC-218 walkie-talkie, 3 channels": { cell: "AA", count: 8, hours: 24 },
+  "Realistic TRC-218 walkie-talkie, 3 channels": { cell: "AA", count: 8, hours: 24, comm: "short" },
+  // Plugs into a car's lighter: a switch, and no batteries.
+  "Realistic TRC-412 road emergency CB": { cell: null, count: 0, hours: 1, comm: "short" },
   "Wireless FM tie-clip mike": { cell: "9V", count: 1, hours: 24 },
   "Realistic SCP-20 personal stereo cassette player": { cell: "AA", count: 2, hours: 24 },
   "Pocketvision color LCD TV": { cell: "AA", count: 5, hours: 3 },
@@ -26,6 +28,9 @@ const deviceProfiles = {
   "Realistic SCR-19 AM/FM cassette boombox": { cell: "D", count: 6, hours: 24 },
   "\"D\" cell searchlight": { cell: "D", count: 3, hours: 3, light: { bright: 60, dim: 100, angle: 80, color: null } },
 };
+
+// Every pager, whatever its name: a year switched on.
+const PAGER = { cell: "9V", count: 1, hours: 8760, comm: "long" };
 
 const batteryProfiles = {
   "Alkaline AA batteries, 4 pack": { cell: "AA", count: 4 },
@@ -38,7 +43,7 @@ const lookup = (profiles, name) => Object.hasOwn(profiles, name) ? profiles[name
 
 // A known device with a utility activity (a flashlight's Flick Switch) is switched by that activity.
 function catalogDevice(item) {
-  const profile = lookup(deviceProfiles, item.name);
+  const profile = lookup(deviceProfiles, item.name) ?? (item.getFlag(ID, "pager") ? PAGER : undefined);
   if (!profile?.utility) return profile;
   const activity = [...(item.system.activities ?? [])].find(entry => entry.type === "utility");
   return { ...profile, activity: activity?.id ?? null };
@@ -48,8 +53,14 @@ export const device = item => item && !item.getFlag(ID, "powerDisabled") &&
   (item.getFlag(ID, "powerProfile") ?? (!item.getFlag(ID, "batteryProfile") && catalogDevice(item)));
 const battery = item => item && !item.getFlag(ID, "powerDisabled") &&
   (item.getFlag(ID, "batteryProfile") ?? (!item.getFlag(ID, "powerProfile") && lookup(batteryProfiles, item.name)));
+// "short" (a radio), "long" (a pager) or null. Settings saved before there was a choice go by the known devices.
+export function commOf(item) {
+  const profile = device(item);
+  if (!profile || profile.mode === "use") return null;
+  return profile.comm !== undefined ? profile.comm : catalogDevice(item)?.comm ?? null;
+}
 const quantity = item => item.system.quantity ?? 1;
-const enabled = () => game.system.id === "dnd5e" && game.settings.get(ID, ENABLED);
+export const enabled = () => game.system.id === "dnd5e" && game.settings.get(ID, ENABLED);
 const esc = value => foundry.utils.escapeHTML(String(value));
 const worldTime = () => game.time.worldTime;
 
@@ -57,6 +68,7 @@ export function batteryState(item, now = worldTime()) {
   const profile = device(item);
   if (!profile) return { cells: [], charge: 0, on: false };
   const saved = item.getFlag(ID, "powerState") ?? {};
+  if (!profile.cell) return { cells: [], charge: 1, on: saved.started != null };
   const drain = saved.started == null ? 0 : Math.max(0, now - saved.started) / (profile.hours * 3600);
   const cells = (saved.cells ?? []).map(charge => Math.max(0, charge - drain));
   const charge = cells.length === profile.count ? Math.min(...cells) : 0;
@@ -109,20 +121,45 @@ async function removeLight(actor, itemId) {
   if (!poweredEffects(actor).length) lightActors.delete(actor.id);
 }
 
+// What the linked activity would put on its user (goggles' night vision): the device does it instead, since
+// switching takes the activity's place. A light set in Power Config wins over one in the effect.
+export function activityEffects(item, profile) {
+  if (!profile.activity) return [];
+  const activity = [...(item.system.activities ?? [])].find(entry => entry.id === profile.activity);
+  const effects = [];
+  for (const { _id } of activity?._source?.effects ?? activity?.effects ?? []) {
+    const data = item.effects?.get(_id)?.toObject();
+    if (!data) continue;
+    const changes = (data.system?.changes ?? []).filter(change => !profile.light || !/^(ATL\.preset|(ATL|token)\.light(\..*)?)$/.test(change.key));
+    if (!changes.length && !data.statuses?.length) continue;
+    delete data._id;
+    effects.push({ ...data, disabled: false, system: { ...data.system, changes } });
+  }
+  return effects;
+}
+
 async function startLight(actor, item, profile, state, now) {
-  if (!profile.light) return;
-  await removeLight(actor, item.id);
-  const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [{
+  const effects = activityEffects(item, profile);
+  if (profile.light) effects.push({
     name: item.name + " light",
     img: item.img,
+    system: { changes: [{ key: "token.light", type: "override", value: JSON.stringify(profile.light) }] },
+  });
+  if (!effects.length) return;
+  await removeLight(actor, item.id);
+  const lasts = profile.cell && { value: Math.max(1, Math.ceil(state.charge * profile.hours * 3600)), units: "seconds" };
+  const created = await actor.createEmbeddedDocuments("ActiveEffect", effects.map(effect => ({
+    ...effect,
     origin: item.uuid,
     transfer: false,
     start: { time: Math.floor(now) },
-    duration: { value: Math.max(1, Math.ceil(state.charge * profile.hours * 3600)), units: "seconds" },
-    system: { changes: [{ key: "token.light", type: "override", value: JSON.stringify(profile.light) }] },
-    flags: { [ID]: { poweredLight: item.id } },
-  }]);
-  if (!effect) throw Error("Foundry could not switch on the token light.");
+    duration: lasts || {},
+    flags: { ...effect.flags, [ID]: { ...effect.flags?.[ID], poweredLight: item.id } },
+  })));
+  if (created.length !== effects.length) {
+    await removeLight(actor, item.id);
+    throw Error("Foundry could not switch on the device's effects.");
+  }
   lightActors.add(actor.id);
 }
 
@@ -197,6 +234,7 @@ export async function operate(actor, id, operation, sourceId) {
     return;
   }
 
+  if (!profile.cell) throw Error("This device takes no batteries.");
   if (operation === "install") {
     const source = actor.items.get(sourceId);
     const sourceProfile = battery(source);
@@ -317,7 +355,16 @@ const indicator = state => '<span class="kgc-power-light' + (state.on ? ' is-on'
 // A nearly flat battery reads 1%, not 0%, while it still works.
 export const percentOf = charge => charge > 0 ? Math.max(1, Math.floor(charge * 100 + 1e-9)) : 0;
 
-export function statusText(state, ready) {
+// A pager's year reads in days.
+export function durationText(minutes) {
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return hours + " h " + minutes % 60 + " min";
+  const days = Math.floor(hours / 24);
+  return days + " d" + (days < 14 && hours % 24 ? " " + hours % 24 + " h" : "");
+}
+
+export function statusText(state, ready, plugged = false) {
+  if (plugged) return state.on ? "On" : "Off";
   if (!state.charge) return "No power";
   return (state.on ? "On" : ready ? "Off" : "Low") + " · " + percentOf(state.charge) + "%";
 }
@@ -334,11 +381,15 @@ function itemHtml(item) {
   if (quantity(item) > 1) {
     return '<p>This stack has ' + quantity(item) + ' devices.</p><button type="button" data-action-power="split">Separate one device</button>';
   }
+  if (!profile.cell) {
+    return '<div class="kgc-power-bay"><strong>No batteries needed</strong><span>' + indicator(state) + esc(label) + '</span></div>' +
+      '<div class="kgc-power-actions"><button type="button" data-action-power="' + action + '">' + verb + esc(item.name) + '</button></div>';
+  }
   const sources = [...item.parent.items].filter(source => battery(source)?.cell === profile.cell && stock(source).length);
   return '<div class="kgc-power-bay" data-power-drop><strong>' + profile.cell + ' battery bay</strong>' +
     '<span>' + indicator(state) + esc(label) + ' · ' + state.cells.length + ' / ' + profile.count + ' cells installed</span>' +
     '<meter min="0" max="100" value="' + percent + '" aria-label="Battery charge"></meter>' +
-    '<span>' + percent + '% · ' + Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min left</span>' +
+    '<span>' + percent + '% · ' + durationText(minutes) + ' left</span>' +
     '<span>Drop matching batteries here or choose from inventory.</span></div>' +
     '<div class="kgc-power-actions"><button type="button" data-action-power="' + action + '"' + (ready ? '' : ' disabled') + '>' +
     verb + esc(item.name) + '</button>' +
@@ -351,7 +402,7 @@ function itemHtml(item) {
 
 function leftText(profile, state) {
   const minutes = Math.ceil(state.charge * profile.hours * 60);
-  if (profile.mode !== "use") return Math.floor(minutes / 60) + " h " + minutes % 60 + " m left";
+  if (profile.mode !== "use") return durationText(minutes).replace("min", "m") + " left";
   const uses = Math.floor(state.charge * profile.hours * 60 / profile.useMinutes + 1e-9);
   return uses + (uses === 1 ? " use left" : " uses left");
 }
@@ -363,17 +414,17 @@ function actorHtml(actor) {
     const stacked = quantity(item) > 1;
     const ready = usable(item, state);
     const action = stacked || !ready ? "open" : profile.mode === "use" ? "spend" : state.on ? "off" : "on";
-    const status = stacked ? quantity(item) + " in stack" : statusText(state, ready);
+    const status = stacked ? quantity(item) + " in stack" : statusText(state, ready, !profile.cell);
     const label = { open: "Set up ", spend: "Use ", on: "Activate ", off: "Deactivate " }[action] + item.name;
     const short = item.getFlag(ID, "powerProfile")?.label ?? item.name.replace(/^Realistic /, "").split(",")[0];
     const id = '" data-power-item="' + esc(item.id) + '"';
     return '<div class="kgc-gear-row"><button type="button" class="kgc-gear" data-action-power="' + action + id +
       ' aria-label="' + esc(label + ", " + status) + '" title="' + esc(label) + '">' + indicator(state) +
       '<span class="kgc-gear-name">' + esc(short) + '</span><span class="kgc-gear-status">' + esc(status) + '</span>' +
-      (stacked || !state.charge ? "" : '<span class="kgc-gear-left">' + leftText(profile, state) + '</span>' +
+      (stacked || !state.charge || !profile.cell ? "" : '<span class="kgc-gear-left">' + leftText(profile, state) + '</span>' +
         '<span class="kgc-gear-bar"><i style="width:' + percentOf(state.charge) + '%"></i></span>') + '</button>' +
       '<button type="button" class="kgc-gear-open" data-action-power="open' + id + ' aria-label="' + esc("Open " + item.name) +
-      '" title="Open item: batteries"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button></div>';
+      '" title="' + (profile.cell ? "Open item: batteries" : "Open item") + '"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button></div>';
   }).join("");
 }
 
@@ -570,8 +621,8 @@ export function registerPower() {
         const root = params.tabContentsElement?.querySelector(".kgc-power-config") ??
           params.element?.querySelector(".kgc-power-config");
         mountPowerConfig(root, itemOf(params.app ?? params.data), item => ({
-          device: device(item), battery: battery(item), on: batteryState(item).on,
-          catalog: !!(lookup(deviceProfiles, item.name) || lookup(batteryProfiles, item.name)),
+          device: device(item), battery: battery(item), on: batteryState(item).on, comm: commOf(item),
+          catalog: !!(catalogDevice(item) || lookup(batteryProfiles, item.name)),
         }));
       },
     }), { layout: "all" });

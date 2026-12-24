@@ -1142,3 +1142,12 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 .kgc-gear-bar i { display: block; height: 100%; background: #87a849; }
 .tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-row .kgc-gear-open { flex: none; width: 30px; color: #b9b79f; }
 @media (prefers-reduced-motion: reduce) { .kgc-gear-side, .kgc-gear-panel, .kgc-gear-handle .kgc-gear-chevron { transition: none; } }
+
+/* Who in a group has a working radio or pager, beside its hovered token */
+.kgc-comms-box { position: fixed; z-index: 90; display: grid; gap: 4px; min-width: 220px; max-width: 420px; padding: 8px 10px; pointer-events: none; border: 1px solid #4a5344; border-radius: 6px; background: #12160ff2; color: #e9e6d6; font-size: 13px; }
+.kgc-comms-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.kgc-comms-has { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.kgc-comms-has em { padding: 0 6px; border: 1px solid; border-radius: 8px; font-style: normal; font-size: 12px; }
+.kgc-comms-has .is-short { color: #5fd38a; }
+.kgc-comms-has .is-long { color: #f2b64a; }
+.kgc-comms-has .is-none { border-color: transparent; color: #a3a391; }

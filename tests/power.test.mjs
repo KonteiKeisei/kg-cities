@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { batteryState, bindActivity, device, operate, percentOf, statusText, stock } from "../scripts/power.mjs";
+import { activityEffects, batteryState, bindActivity, commOf, device, durationText, operate, percentOf, statusText, stock } from "../scripts/power.mjs";
 import { keepEdit, keepOnSwap, restoreEdits } from "../scripts/power-config.mjs";
 
 const hooks = {}, warnings = [];
@@ -179,4 +179,42 @@ test("CAT updates keep shop sections, and settings the compendium does not bring
   assert.deepEqual(swap({ flags: { "kg-cities": { powerDisabled: true } } }, { "kg-cities": { powerProfile: profile } }).flags["kg-cities"], { powerProfile: profile });
   const pack = { flags: { "kg-cities": { batteryProfile: profile, batteryStock: { cells: [1, 1] } } }, system: { uses: { spent: 2 } } };
   assert.equal(swap(pack, { "kg-cities": { batteryProfile: profile } }, { max: "4", spent: 0 }).system.uses.spent, 2);
+});
+
+test("known radios are short range, pagers long range, and Power Config decides over both", () => {
+  assert.equal(commOf(item("Realistic TRC-217 walkie-talkie, 40 channels")), "short");
+  assert.equal(commOf(item("Realistic PRO-31 hand-held scanner")), null);
+  const pager = item("NEC 21A Alphanumeric Pager", { pager: { number: "1" } });
+  assert.deepEqual([device(pager).cell, device(pager).hours, commOf(pager)], ["9V", 8760, "long"]);
+  assert.equal(commOf(item("Any", { powerProfile: { ...perUse, mode: "continuous", comm: "long" } })), "long");
+  const walkie = "Realistic TRC-217 walkie-talkie, 40 channels", saved = { cell: "AA", count: 8, hours: 24, mode: "continuous" };
+  assert.equal(commOf(item(walkie, { powerProfile: saved })), "short");
+  assert.equal(commOf(item(walkie, { powerProfile: { ...saved, comm: null } })), null);
+});
+
+test("a pager lasts a year, off or on", () => {
+  const YEAR = 365 * 24 * 3600;
+  const pager = item("Pager", { pager: {}, powerState: { cells: [1], started: 0 } });
+  assert.equal(batteryState(pager, YEAR / 2).charge, 0.5);
+  assert.equal(batteryState(pager, YEAR).on, false);
+  assert.deepEqual([8760 * 60, 75 * 60, 90].map(durationText), ["365 d", "3 d 3 h", "1 h 30 min"]);
+});
+
+test("a device that plugs in is only switched", async () => {
+  const cb = "Realistic TRC-412 road emergency CB";
+  assert.equal(batteryState(item(cb), 0).on, false);
+  assert.equal(batteryState(item(cb, { powerState: { cells: [], started: 0 } }), 1e9).on, true);
+  await assert.rejects(operate(actor, "i", "eject"), /takes no batteries/);
+});
+
+test("a switched device applies its linked activity's own effects", () => {
+  const change = (key, value) => ({ key, value });
+  const effect = { _id: "e", name: "Goggles", disabled: true, system: { changes: [change("kg-light-condition.nightVision", 120), change("ATL.light.dim", 5), change("ATL.preset", "x")] } };
+  const goggles = item("Goggles", {}, [{ id: "flick", type: "utility", effects: [{ _id: "e" }] }]);
+  goggles.effects = new Map([["e", { toObject: () => structuredClone(effect) }]]);
+  const keys = profile => activityEffects(goggles, profile).map(made => made.system.changes.map(entry => entry.key));
+  assert.deepEqual(keys({ activity: "flick" }), [["kg-light-condition.nightVision", "ATL.light.dim", "ATL.preset"]]);
+  assert.deepEqual(keys({ activity: "flick", light: { dim: 5 } }), [["kg-light-condition.nightVision"]]);
+  assert.deepEqual(keys({ activity: null }), []);
+  assert.equal(activityEffects(goggles, { activity: "flick" })[0].disabled, false);
 });

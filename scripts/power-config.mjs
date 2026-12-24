@@ -9,7 +9,7 @@ function numberField(name, title, value, min, max, step = 1) {
     '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + esc(value) + '"></label>';
 }
 
-function markup(item, device, battery) {
+function markup(item, device, battery, comm) {
   const kind = device ? "device" : battery || item.type === "consumable" ? "battery" : "device";
   const profile = device ?? battery ?? {};
   const mode = device?.mode ?? "continuous";
@@ -21,23 +21,28 @@ function markup(item, device, battery) {
     '<label><span>Item role</span><select name="kind">' + option("device", "Powered device", kind) +
     option("battery", "Battery pack", kind) + '</select></label>' +
     '<label><span>Cell size</span><select name="cell">' +
-    SIZES.map(size => option(size, size, profile.cell ?? "AA")).join("") + '</select></label>' +
+    SIZES.map(size => option(size, size, device?.cell === null ? "" : profile.cell ?? "AA")).join("") +
+    option("", "None (plugs in)", device?.cell === null ? "" : null) + '</select></label>' +
     '<div data-config-battery>' + numberField("packCount", "Cells per pack", battery?.count ?? 4, 1, 100) +
     '<p>Inventory quantity counts packs. Battery packs are saved as Consumables.</p></div>' +
-    '<div data-config-device>' + numberField("deviceCount", "Cells required", device?.count ?? 3, 1, 100) +
-    numberField("hours", "Runtime with fresh cells (hours)", device?.hours ?? 3, 0.01, 10000, 0.01) +
-    '<label><span>Drain</span><select name="mode">' + option("continuous", "While switched on", mode) +
+    '<div data-config-device><div data-config-cells>' + numberField("deviceCount", "Cells required", device?.count || 3, 1, 100) +
+    numberField("hours", "Runtime with fresh cells (hours)", device?.hours ?? 3, 0.01, 10000, 0.01) + '</div>' +
+    '<label data-config-drain><span>Drain</span><select name="mode">' + option("continuous", "While switched on", mode) +
     option("use", "Per use", mode) + '</select></label>' +
     '<div data-config-cost>' + numberField("useMinutes", "Minutes of charge per use", device?.useMinutes ?? 5, 0.01, 600000, 0.01) + '</div>' +
     '<label><span>Use activity</span><select name="activity">' + option("", "None", device?.activity ?? "") +
     activities.map(activity => option(activity.id, activity.name, device?.activity ?? "")).join("") +
-    '</select></label><p>Create a Use activity on the Activities tab to link it here.</p>' +
-    '<label data-config-light-toggle><input name="emitLight" type="checkbox"' + (light ? " checked" : "") + '> Emit token light</label>' +
+    '</select></label><p>Create a Use activity on the Activities tab to link it here. A device that is switched on applies that activity\'s own effects until it is switched off or runs out.</p>' +
+    '<label data-config-light-toggle><input name="emitLight" type="checkbox"' + (light ? " checked" : "") + '> Is light source</label>' +
     '<div data-config-light>' + numberField("bright", "Bright distance", light?.bright ?? 30, 0, 10000) +
     numberField("dim", "Dim distance", light?.dim ?? 60, 0, 10000) +
     numberField("angle", "Beam angle", light?.angle ?? 60, 1, 360) +
     '<label><span>Light color</span><input type="color" name="color" value="' + esc(light?.color ?? "#ffffff") + '"></label>' +
-    '<p>White leaves the light untinted. Distances use the scene’s distance units. The beam follows token facing.</p></div></div>' +
+    '<p>White leaves the light untinted. Distances use the scene’s distance units. The beam follows token facing.</p></div>' +
+    '<label data-config-comm-toggle><input name="isComm" type="checkbox"' + (comm ? " checked" : "") + '> Is communication device</label>' +
+    '<div data-config-comm><label><span>Range</span><select name="comm">' + option("short", "Short range (radio)", comm ?? "short") +
+    option("long", "Long range (pager)", comm ?? "short") + '</select></label>' +
+    '<p>While it is switched on, its carrier\'s token has a badge, and it counts for their group\'s token.</p></div></div>' +
     '<button type="button" data-save-power-config>Save power settings</button>' +
     '<span role="status" data-power-config-status></span></div>';
 }
@@ -45,11 +50,16 @@ function markup(item, device, battery) {
 function setVisibility(root) {
   const value = name => root.querySelector('[name="' + name + '"]');
   const device = value("kind").value === "device";
-  const continuous = value("mode").value === "continuous";
+  const plugged = device && !value("cell").value;
+  const continuous = plugged || value("mode").value === "continuous";
   root.querySelector(".kgc-power-config-fields").hidden = !value("enabled").checked;
   root.querySelector("[data-config-device]").hidden = !device;
   root.querySelector("[data-config-battery]").hidden = device;
+  root.querySelector("[data-config-cells]").hidden = plugged;
+  root.querySelector("[data-config-drain]").hidden = plugged;
   root.querySelector("[data-config-cost]").hidden = continuous;
+  root.querySelector("[data-config-comm-toggle]").hidden = !continuous;
+  root.querySelector("[data-config-comm]").hidden = !continuous || !value("isComm").checked;
   root.querySelector("[data-config-light-toggle]").hidden = !continuous;
   root.querySelector("[data-config-light]").hidden = !continuous || !value("emitLight").checked;
 }
@@ -66,11 +76,12 @@ function readProfile(root, current) {
     return Number(input.value);
   }
 
-  const cell = value("cell");
+  const cell = value("cell") || null;
+  if (value("kind") === "battery" && !cell) throw Error("Choose the pack's cell size.");
   if (value("kind") === "battery") return { kind: "battery", profile: { cell, count: number("packCount"), uses: true } };
-  const mode = value("mode");
-  const hours = number("hours");
-  const profile = { cell, count: number("deviceCount"), hours, mode, activity: value("activity") || null };
+  const mode = cell ? value("mode") : "continuous";
+  const hours = cell ? number("hours") : 1;
+  const profile = { cell, count: cell ? number("deviceCount") : 0, hours, mode, activity: value("activity") || null };
   if (mode === "use") {
     profile.useMinutes = number("useMinutes");
     if (profile.useMinutes > hours * 60) throw Error("A use cannot cost more than the full runtime.");
@@ -82,6 +93,8 @@ function readProfile(root, current) {
     if (profile.light.dim < profile.light.bright) throw Error("Dim distance must be at least the bright distance.");
     if (!profile.light.dim) throw Error("Enter a positive light distance.");
   }
+  // Always saved, so that unticking it holds for a known radio or pager too.
+  profile.comm = mode !== "use" && field("isComm").checked ? value("comm") : null;
   return { kind: "device", profile };
 }
 
@@ -186,7 +199,7 @@ export function mountPowerConfig(root, item, getCurrent) {
   if (root.kgcPowerConfigBound) return;
   root.kgcPowerConfigBound = true;
   const initial = getCurrent(item);
-  root.innerHTML = markup(item, initial.device, initial.battery);
+  root.innerHTML = markup(item, initial.device, initial.battery, initial.comm);
   const holder = root.parentElement ?? root;
   const showUnsaved = () => { root.querySelector("[data-power-config-status]").textContent = "Not saved yet."; };
   if (restoreEdits(holder, item.id, name => root.querySelector('[name="' + name + '"]'))) showUnsaved();
