@@ -3,6 +3,73 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 03:57 | Claude | done
+Task: Commit, push and release 0.18.8 (the user asked).
+Files: WORKLOG.md, git and GitHub only
+Result: One commit with everything in the 0.18.8 zip since 0.18.1, including Codex's battery power (0.18.2, 0.18.4), released as v0.18.8.
+Left: Not committed: tools/mockups/device-tab.html (has a sheet screenshot), tools/console/, .claude/, unsleeping-pagers/. The live server still needs the update.
+
+## 2026-12-24 03:52 | Claude | done
+Task: Build 0.18.8: Devices tab on the side of the Tidy sheet replaces the header box.
+Files: scripts/device-tab.mjs (new), scripts/power.mjs, styles/cities.css, tests/device-tab.test.mjs (new), CHANGELOG.md, README.md, module.json, dist/, installed kg-cities
+Result: Tab hangs off the sheet, opens and closes with a slide, drags along either side when unlocked, spot saved per user, flips or shifts at screen edges. Classes are kgc-gear-* (kgc-device is the phones). 166/166 tests pass, checked in local Foundry as a GM. Built dist/kg-cities-0.18.8.zip and installed it locally.
+Left: Not tried as a player. The local server on 30001 has run since 0.18.4 and needs a restart to report the new version. Not committed, pushed or released (0.18.2 to 0.18.8).
+
+## 2026-12-24 03:39 | Claude | done
+Task: Build 0.18.7: Power Config keeps unsaved edits when the item sheet redraws (a CAT version save reset the light).
+Files: scripts/power-config.mjs, scripts/power.mjs, tests/power.test.mjs, CHANGELOG.md, module.json, dist/, installed kg-cities
+Result: Unsaved Power Config edits survive a sheet redraw. CAT source changes and updates keep power settings and loaded batteries (preUpdateItem guard). Turning token light off saves. 164/164 tests pass, checked through CAT's window locally. Built dist/kg-cities-0.18.7.zip and installed it locally.
+Left: Not committed, pushed or released (0.18.2 to 0.18.7).
+
+## 2026-12-24 03:33 | Claude | done
+Task: Mockup of a Devices tab on the side of the Tidy sheet, to replace the header box.
+Files: tools/mockups/device-tab.html (new)
+Result: Closed: light and device count. Open: devices beside the sheet. No module code yet.
+Left: The user approves it, then build it in the module. Not committed.
+
+## 2026-12-24 03:31 | Claude | done
+Task: Build 0.18.6: the Devices box must never cover the ability scores.
+Files: styles/cities.css, CHANGELOG.md, module.json, dist/, installed kg-cities
+Result: The box no longer floats on wide sheets; no overlap from 700 to 1750 px in local Foundry. Built dist/kg-cities-0.18.6.zip and installed it locally.
+Left: Not committed, pushed or released (0.18.2 to 0.18.6).
+
+## 2026-12-24 03:30 | Claude | done
+Task: Console report on the power, activity, light and CAT setup of a compendium's items.
+Files: tools/console/power-report.js (new; not shipped)
+Result: Read-only script for shared-ddb.salty-custom. Tried on the local copy (433 items).
+Left: The user runs it on the live server and sends the JSON; then write the correction script. Not committed.
+
+## 2026-12-24 03:06 | Claude | done
+Task: Build 0.18.5: battery power fixes and additions the user asked for.
+Files: scripts/power.mjs, scripts/power-config.mjs, styles/cities.css, tests/power.test.mjs (new), README.md, CHANGELOG.md, module.json, dist/, installed kg-cities
+Result: Power on by default, three flashlights recognised, per-use devices spend item costs, pack uses count down and an empty last pack is removed, battery % and up to five devices in the header box, light color in Power Config. Built dist/kg-cities-0.18.5.zip and installed it locally. 162 tests pass; checked in the local Boston world with a temporary character, since deleted.
+Left: Not committed, pushed or released (0.18.2 to 0.18.5 are all uncommitted). Not checked: a player without GM rights, and the header box on very wide sheets. Port 30001 server needs a restart to load the 0.18.5 stylesheet. CAT marks powered Salty-Custom items as outdated (hash but no source); the user chose to leave that.
+
+## 2026-12-24 02:37 | Codex | done
+Task: Item Power Config, Tidy header controls, activities, token lights and depletion.
+Files: scripts/power.mjs, scripts/power-config.mjs, styles/cities.css, CHANGELOG.md, module.json, dist/ and local installation.
+Result: Checked upstream, local 0.18.3 and existing work log. Preserving Claude's sheet price changes.
+Result: Built and installed 0.18.4, verified the ZIP notes and 151 tests. In local Boston V14.371 verified empty opt-in state, configuring two battery packs and a 3-D flashlight, header, Use toggle, token light, active ejection, depletion, and a single 15-minute per-use debit. Temporary test documents cleaned up. No commit or push; previous uncommitted Claude price files left in place.
+
+## 2026-12-24 02:29 | Claude | done
+Task: Install 0.18.3 into the local Foundry (the user asked), once Codex's battery migration script has ended.
+Files: installed kg-cities only
+Result: Installed 0.18.3 after boston-run-battery-migration.mjs ended; files match the build. Copied over 0.18.2 with nothing deleted, so the old cities-*.css files are still there for the running server.
+Left: For Codex: 0.18.3 is taken, so the next build is 0.18.4 or later. 0.18.3 is your 0.18.2 plus dollar prices on Tidy sheets (scripts/sheet-prices.mjs, registered after registerPower() in main.mjs, two rules at the end of cities.css). Do not reinstall 0.18.2 over it. The port 30001 server was not restarted: restart it to load 0.18.3. Dollar prices are still to be checked on a real Tidy sheet. Nothing committed.
+
+## 2026-12-24 02:14 | Claude | done
+Task: Item prices on Tidy sheets read as dollars and cents.
+Files: scripts/sheet-prices.mjs (new), tests/sheet-prices.test.mjs (new), scripts/main.mjs, styles/cities.css, CHANGELOG.md, module.json, dist/, installed kg-cities
+Result: New scripts/sheet-prices.mjs shows Tidy's item prices as dollars, from the world's own coin conversions. 151 tests pass; checked in a browser page with Tidy's price markup. Built dist/kg-cities-0.18.3.zip, which includes Codex's 0.18.2 battery power.
+Left: Installed later, see above. Not tried on a real Tidy sheet. No commit or push. The 0.18.2 and 0.18.3 changes are both uncommitted.
+
+## 2026-12-24 01:52 | Codex | done
+Task: Battery power and passive device controls for the local V14 Boston test.
+Files: scripts/power.mjs, scripts/main.mjs, styles/cities.css, CHANGELOG.md, module.json, dist/, installed kg-cities.
+Result: Updated from origin before editing. Local installed runtime matches 0.18.1.
+Result: Built and installed 0.18.2 in local Boston. Verified release notes, 148 existing tests, Bo-derived Tidy controls, mixed packs, splitting, steady drain math and ejection. Foundry V14 verified ID-preserving Loot-to-Consumable update on a temporary Item. No commit or push.
+Left: Two-player browser check timed out loading Boston. Battery migration supplied separately and not run on existing world items. Untracked .claude/ and unsleeping-pagers/ left alone.
+
 ## 2026-12-24 00:20 | Claude | done
 Task: Fix the unstyled Finances tab on the live sheet, cap the pay stub's width, and test in the local V14 world (unsleeping-city-boston).
 Files: styles/cities.css, scripts/payroll.mjs, scripts/ui-finances.mjs, tools/release.mjs, module.json, CHANGELOG.md, README.md, tests/, dist/, and the local install's kg-cities folder
@@ -53,4 +120,3 @@ Files: scripts/ui-travel.mjs, tests/travel-window.test.mjs, module.json, CHANGEL
 Result: The window skipped its redraw when the way was found while it was still opening (streets already loaded). It now waits until it is open; streets and addresses have time limits and faults are shown. 126 tests pass. Built dist/kg-cities-0.17.15.zip.
 Released as v0.17.15 (the commit tagged v0.17.15).
 Left: Untested in a live Foundry world.
-

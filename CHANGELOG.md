@@ -1,5 +1,49 @@
 # KG Cities changelog
 
+## 0.18.8 (beta)
+
+- **Devices moved to a tab on the side of the sheet.** It replaces the Devices box in the header, so nothing sits near the ability scores. Closed, it shows how many devices the character has and a light that is on when any device is. Click it to slide the list out beside the sheet, with each device's charge and time or uses left.
+- Click a device to switch it on or off, or its ⋮ to open the item and load batteries.
+- **The tab can be moved.** It starts locked at the top right. Click its lock, drag it along either side of the sheet, and lock it again. Each player keeps their own spot. If there is no room on that side of the screen, it uses the other side.
+
+## 0.18.7 (beta)
+
+- **Power Config keeps your unsaved edits** when the item changes under it, such as saving a new CAT version. Before, the light and other settings went back to their old or default values, and saving then stored those.
+- **CAT no longer wipes power settings.** Changing an item's CAT source, or updating it through CAT, now keeps its Power Config and loaded batteries. If CAT's source has power settings of its own, those are used, unless batteries are loaded.
+- **Turning off "Emit token light" now saves.** It used to give an error and leave the light on.
+
+## 0.18.6 (beta)
+
+- The **Devices box** never covers the ability scores: it has its own space below them at every sheet width.
+
+## 0.18.5 (beta)
+
+- **Battery power is on by default.** A world where it was switched off by hand keeps it off: Configure Settings > KG Cities > Battery power.
+- **Flashlights work without setup**: the Flashlight, Fulton MX-991/U Flashlight and Plastic Flashlight show in the sheet's Devices box, take two D batteries for 6 hours, and light the token when switched on. They no longer light without batteries. The GM can change or turn this off on the item's Power Config tab.
+- **Devices that drain per use** now also spend the item's own uses and other costs. The battery is charged after the use, so cancelling it costs nothing.
+- **Battery packs count down their uses** as cells are installed. An empty pack no longer stays behind as quantity 0 with full uses: the next pack in the stack is opened, and the last one is removed.
+- **Battery percentage** next to On or Off for each device in the Devices box. It counts down as game time passes.
+- The Devices box lists **up to five devices** before the rest go under "more", instead of two.
+- **Light color**: pick the color of a device's token light on its Power Config tab.
+
+## 0.18.4 (beta)
+
+- Add a GM-only **Power Config** item tab. Enable configuration to set up battery packs, powered devices, runtime, per-use charge costs, and optional token lighting.
+- Move device controls into the character sheet header with an expandable list for extra devices. The item Power tab still handles battery installation and ejection.
+- Link a D&D5e Use activity to the device. Flashlights switch off and remove their token light when the batteries are depleted.
+- Return ejected cells as Consumables with their remaining charge.
+
+## 0.18.3 (beta)
+
+- **Item prices in dollars and cents** on Tidy 5e sheets: 10 quarters reads $2.50, 1,999 nickles reads $99.95. Prices on inventories, containers and item sheets all change; the coins an item is priced in stay the same underneath.
+- This works in worlds where one of the coins is a dollar (Custom D&D 5e's currency settings). Other worlds keep their coins.
+
+## 0.18.2 (beta)
+
+- **Battery power** adds optional Power tabs to Tidy character and item sheets. Compatible devices can switch on and off from the character sheet and show a green indicator while powered.
+- Load battery packs from the character's inventory. Separate stacked devices before installing batteries, and eject cells with their remaining charge.
+- Supported devices draw power as game time passes. Clock changes update visible indicators without writing to item documents.
+
 ## 0.18.1 (beta)
 
 - **Finances tab**: fixed the tab showing with no layout after an update, when the server or browser was still using the old stylesheet. Each version's stylesheet now has its own file name.

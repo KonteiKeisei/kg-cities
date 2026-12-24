@@ -1070,3 +1070,75 @@ a.kgc-link:hover { background: rgba(255, 201, 74, 0.22); text-shadow: none; }
 /* Monk's TokenBar on a city scene: each party's people together, a gap before the next party. */
 #tokenbar li.token.kg-member.kg-party-start:not(:first-child) { margin-left: 12px; }
 #tokenbar.vertical li.token.kg-member.kg-party-start:not(:first-child) { margin-left: 0; margin-top: 12px; }
+
+.kgc-power { display: grid; gap: .65rem; padding: .6rem; }
+.kgc-power-bay { display: grid; gap: .4rem; padding: .65rem; border: 1px dashed currentColor; border-radius: .35rem; }
+.kgc-power-bay meter { width: 100%; height: 1.25rem; }
+.kgc-power-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.kgc-power-actions button { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.kgc-power-light { display: inline-block; width: .65em; height: .65em; margin-inline-end: .5em; border: 1px solid currentColor; border-radius: 50%; }
+.kgc-power-light.is-on { background: #27b168; border-color: #196b43; }
+.kgc-power select { max-width: 100%; }
+
+/* Item prices on Tidy sheets in dollars: Tidy's own amount and coin stay underneath, hidden. */
+.item-price-number[data-kgc-price] > * { display: none; }
+.item-price-number[data-kgc-price]::before { content: attr(data-kgc-price); }
+
+.kgc-power-config { display: grid; gap: .6rem; padding: .5rem; }
+.kgc-power-config [hidden] { display: none !important; }
+.kgc-power-config label { display: flex; align-items: center; gap: .6rem; }
+.kgc-power-config label span { flex: 1; }
+.kgc-power-config input[type=number], .kgc-power-config select { width: min(50%, 16rem); }
+.kgc-power-config input[type=color] { width: 4rem; height: 1.75rem; padding: 0; flex: none; }
+.kgc-power-config-fields, .kgc-power-config-fields > div, .kgc-power-config-fields [data-config-device] > div { display: grid; gap: .5rem; }
+.kgc-power-config p { margin: .1rem 0 .35rem; font-size: .9em; }
+
+/* Devices tab: hangs off the side of a Tidy sheet, which must not clip it. Tidy's own parts still clip themselves. */
+.tidy5e-sheet.quadrone:has(> .kgc-gear-side):not(.minimized, .minimizing, .maximizing) { overflow: visible; }
+.tidy5e-sheet.quadrone:has(> .kgc-gear-side) > .window-header { border-radius: 5px 5px 0 0; }
+.tidy5e-sheet.quadrone:has(> .kgc-gear-side) > .window-content { border-radius: 5px; }
+:is(.minimized, .minimizing, .maximizing) > .kgc-gear-side { display: none; }
+.kgc-gear-side { --kgc-edge: color-mix(in srgb, var(--kgc-sheet, #4f6339) 72%, #0c0d0c);
+  position: absolute; z-index: 5; left: 100%; top: 0; display: flex; align-items: flex-start; pointer-events: none;
+  translate: var(--kgc-shift, 0) 0; transition: translate .24s ease-in-out; color: #e8e6dc; font-size: 14px; line-height: 1.3; }
+.kgc-gear-side.is-left { left: auto; right: 100%; flex-direction: row-reverse; }
+.kgc-gear-side > * { pointer-events: auto; }
+.kgc-gear-panel { display: flex; justify-content: flex-end; width: 0; overflow: hidden; visibility: hidden;
+  background: color-mix(in srgb, var(--kgc-sheet, #4f6339) 14%, #151715); border-block: 1px solid var(--kgc-edge);
+  transition: width .24s ease-in-out, visibility 0s .24s; }
+.is-left > .kgc-gear-panel { justify-content: flex-start; }
+.is-open > .kgc-gear-panel { width: 246px; visibility: visible; transition-delay: 0s; }
+.kgc-gear-list { flex: none; width: 246px; padding: 4px 0; overflow-y: auto; }
+.kgc-gear-hold { flex: none; width: 34px; overflow: hidden; border: 1px solid var(--kgc-edge); border-inline-start: 0; border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--kgc-sheet, #4f6339) 48%, #121412); box-shadow: 3px 2px 8px #0008; }
+.is-left > .kgc-gear-hold { border-inline: 1px solid var(--kgc-edge); border-inline-end: 0; border-radius: 6px 0 0 6px; box-shadow: -3px 2px 8px #0008; }
+.is-dragging > .kgc-gear-hold { border-color: #d9c27a; }
+.tidy5e-sheet.quadrone > .kgc-gear-side button { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: inherit; font: inherit; text-shadow: none; min-height: 0; height: auto; cursor: pointer; }
+.tidy5e-sheet.quadrone > .kgc-gear-side button:hover { background: #ffffff14; box-shadow: none; }
+.tidy5e-sheet.quadrone > .kgc-gear-side button:focus-visible { outline: 2px solid #d9c27a; outline-offset: -2px; }
+.tidy5e-sheet.quadrone > .kgc-gear-side button i { margin: 0; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-hold button { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-hold .kgc-gear-handle { gap: 9px; padding: 11px 0 9px; touch-action: none; }
+.tidy5e-sheet.quadrone > .kgc-gear-side.is-unlocked .kgc-gear-handle { cursor: grab; }
+.tidy5e-sheet.quadrone > .kgc-gear-side.is-dragging .kgc-gear-handle { cursor: grabbing; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-handle .fa-battery-half { color: #d9c27a; font-size: 13px; }
+.kgc-gear-count { font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-handle .kgc-gear-chevron { color: #b9b79f; font-size: 11px; transition: rotate .18s; }
+.is-open .kgc-gear-chevron, .is-left .kgc-gear-chevron { rotate: 180deg; }
+.is-left.is-open .kgc-gear-chevron { rotate: 0deg; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-hold .kgc-gear-lock { padding: 6px 0 7px; border-top: 1px solid #ffffff1c; color: #a3a391; font-size: 10px; }
+.tidy5e-sheet.quadrone > .kgc-gear-side.is-unlocked .kgc-gear-lock i { color: #d9c27a; }
+.kgc-gear-side .kgc-power-light { flex: none; width: 11px; height: 11px; margin: 0; border-color: #8f9484; background: #0c0f0b; }
+.kgc-gear-side .kgc-power-light.is-on { background: #3fe07f; border-color: #a5f5c4; box-shadow: 0 0 8px 2px #3fe07f99; }
+.kgc-gear-row { display: flex; align-items: stretch; }
+.kgc-gear-row + .kgc-gear-row { border-top: 1px solid #ffffff12; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-row .kgc-gear { flex: 1; min-width: 0; display: grid; grid-template-columns: 11px minmax(0, 1fr) auto; gap: 5px 9px;
+  align-items: center; justify-content: stretch; padding: 8px 4px 9px 11px; text-align: start; }
+.kgc-gear-name { grid-column: 2 / -1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kgc-gear-status { grid-column: 2; color: #c5c4b2; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kgc-gear-left { color: #a3a391; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kgc-gear-bar { grid-column: 2 / -1; height: 5px; border-radius: 3px; background: #0b0d0a; overflow: hidden; }
+.kgc-gear-bar i { display: block; height: 100%; background: #87a849; }
+.tidy5e-sheet.quadrone > .kgc-gear-side .kgc-gear-row .kgc-gear-open { flex: none; width: 30px; color: #b9b79f; }
+@media (prefers-reduced-motion: reduce) { .kgc-gear-side, .kgc-gear-panel, .kgc-gear-handle .kgc-gear-chevron { transition: none; } }
