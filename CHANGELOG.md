@@ -10,6 +10,8 @@
 - **Stories**: a job can pay for a story a week, with a roll for the word count and a roll for the pay a word. A story takes the place of that week's base pay. The job guide has a **Staff reporter** set up for it.
 - **Payroll opens on All players**: everyone's job, payday, bills, take-home and overdue bills in one table.
 - Payroll's checkboxes no longer sit on top of their labels.
+- **Changelogger**: with 3DS:ATLAS installed, its Changelogger shows KG Cities' release notes after an update, starting with the update after this one.
+- **Needs Foundry 14.** Foundry 13 is no longer supported.
 
 ## 0.17.17 (beta)
 

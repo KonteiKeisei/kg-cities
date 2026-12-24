@@ -9,7 +9,7 @@
   "download": "https://github.com/KonteiKeisei/kg-cities/releases/download/v0.18.0/kg-cities-0.18.0.zip",
   "bugs": "https://github.com/KonteiKeisei/kg-cities/issues",
   "compatibility": {
-    "minimum": "13",
+    "minimum": "14",
     "verified": "14",
     "maximum": "14"
   },

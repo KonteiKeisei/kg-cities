@@ -4,7 +4,7 @@ Real cities as Foundry VTT scenes. Pick a city and the module downloads just tha
 
 Set in **1986** by default. Each city has period landmarks and a transit overlay based on the routes of the time. Buildings dated after the scene year can be hidden. New York has custom models for the World Trade Center and the Empire State Building.
 
-- **Requires:** Foundry VTT v13.
+- **Requires:** Foundry VTT v14.
 - **Cities:** Boston, New York, Washington, Philadelphia, Baltimore, Atlanta, St. Louis, Detroit, Chicago, San Francisco, Los Angeles, Las Vegas, Austin, Miami, Seattle, and Perth (Western Australia).
 - **Works with:** **[KG Transit](https://github.com/KonteiKeisei/kg-transit)** for the cities' rail networks, airports and flights between the cities (a good module on its own; on a city scene it sets up the city's known transit by itself); [Calendaria](https://github.com/Sayshal/calendaria) for the time of day (day and night looks).
 

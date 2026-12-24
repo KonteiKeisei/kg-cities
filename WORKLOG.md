@@ -3,6 +3,12 @@
 Shared between Claude Code and Codex. Newest entry at the top.
 Read this before you edit. Add an entry before you start, and update it when you finish.
 
+## 2026-12-24 00:08 | Claude | done
+Task: Make KG Cities work with Changelogger (in 3DS:ATLAS), and set releases to Foundry V14.
+Files: scripts/main.mjs, tools/release.mjs, tools/release-notes.mjs (new), tests/release-notes.test.mjs (new), README.md, CHANGELOG.md, module.json, dist/
+Result: The module registers with ATLAS at setup; the release tool writes release_notes.txt from CHANGELOG.md and stops if the version has no entry. Minimum Foundry is 14. 148 tests pass. Rebuilt dist/kg-cities-0.18.0.zip (0.18.0 was never released). The rules for all mods are in Claude's global CLAUDE.md.
+Left: Committed as "KG Cities 0.18.0 (beta): works with Changelogger, needs Foundry 14" and released as v0.18.0. Not tried in Foundry. The same rules are now in Codex's global AGENTS.md too.
+
 ## 2026-12-23 23:57 | Claude | done
 Task: Build the Finances sheet tab for Tidy, bills out of each paycheck, overdue bills, story rolls, and the GM's All players panel.
 Files: scripts/payroll-core.mjs, payroll.mjs, ui-payroll.mjs, ui-finances.mjs (new), bank-core.mjs, bank.mjs, ui-bank.mjs, main.mjs, styles/cities.css, tests/payroll-core, bank-bills and bank tests, tools/payroll-harness.html, README.md, CHANGELOG.md, module.json, dist/

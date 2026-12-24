@@ -454,6 +454,15 @@ function currentLook() {
 /** Which local build is running (the browser console says, at load). */
 const BUILD = "2026-11-15 banks";
 
+// 3DS:ATLAS's Changelogger shows release_notes.txt after an update, for modules registered with it.
+Hooks.once("setup", () => {
+  try {
+    game.modules.get("3ds-atlas")?.api?.register?.(MODULE_ID, { title: "KG Cities", github: "KonteiKeisei/kg-cities" });
+  } catch (err) {
+    console.warn(`${MODULE_ID} | Changelogger`, err);
+  }
+});
+
 Hooks.once("init", () => {
   console.info(`kg-cities | ${game.modules.get(MODULE_ID)?.version} (build ${BUILD})`);
   const register = (key, data) => game.settings.register(MODULE_ID, key, data);

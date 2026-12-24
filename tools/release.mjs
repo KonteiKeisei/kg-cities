@@ -8,11 +8,18 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { releaseNotes } from "./release-notes.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
   console.error("Usage: node tools/release.mjs <major.minor.patch>");
+  process.exit(1);
+}
+
+const notes = releaseNotes(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"), version);
+if (!notes) {
+  console.error(`CHANGELOG.md has no entry for ${version}. Changelogger shows it after the update.`);
   process.exit(1);
 }
 
@@ -34,6 +41,8 @@ for (const item of SHIP) {
   mkdirSync(dirname(join(out, item)), { recursive: true });
   cpSync(from, join(out, item), { recursive: true });
 }
+
+writeFileSync(join(out, "release_notes.txt"), `${notes}\n`);
 
 const size = (p) => (statSync(p).isDirectory() ? readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0) : statSync(p).size);
 const zip = join(ROOT, "dist", `kg-cities-${version}.zip`);
